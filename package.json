@@ -1,0 +1,28 @@
+{
+  "name": "revendant-elf-decompiler",
+  "version": "1.0.0",
+  "description": "Browser-native Linux ELF Decompiler",
+  "main": "decompiler.html",
+  "scripts": {
+    "start": "npx serve .",
+    "docs": "npx docsify init docs"
+  },
+  "keywords": [
+    "elf",
+    "decompiler",
+    "disassembler",
+    "reversing",
+    "binary-analysis",
+    "webassembly"
+  ],
+  "author": "REVENANT Project",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mranuplaal/revenant-elf-decompiler.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mranuplaal/revenant-elf-decompiler/issues"
+  },
+  "homepage": "https://github.com/mranuplaal/revenant-elf-decompiler#readme"
+}
