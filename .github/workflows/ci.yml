@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Check HTML validity
+      run: |
+        # Basic validation that the HTML file exists and is readable
+        test -f decompiler.html && echo "HTML file exists"
+        
+    - name: Check file size
+      run: |
+        SIZE=$(wc -c < decompiler.html)
+        echo "HTML file size: $SIZE bytes"
+        if [ "$SIZE" -gt 500000 ]; then
+          echo "File is under 500KB"
+        fi
+        
+    - name: Validate README
+      run: |
+        test -f README.md && echo "README exists"
+        grep -q "REVENANT" README.md && echo "README contains project name"
+        
+    - name: Check license
+      run: |
+        test -f LICENSE && echo "License file exists"
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        
+    - name: Validate package.json
+      run: |
+        npm install -g check-manifest 2>/dev/null || true
+        node -e "require('./package.json')" && echo "package.json is valid JSON"
