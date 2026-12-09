@@ -1,0 +1,2474 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="violet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>REVENANT — Linux ELF Decompiler</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/space-grotesk@5.0.18/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/space-grotesk@5.0.18/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/space-grotesk@5.0.18/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.20/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.20/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.20/700.css">
+<style>
+:root{
+  --bg:#06060c; --bg2:#0a0a14; --surf:#101020; --surf2:#15152a; --over:#1b1b34; --scrim:rgba(4,4,10,.74);
+  --line:#242442; --line2:#33335c; --line3:#454580;
+  --txt:#eae7f6; --dim:#9d99c0; --faint:#6d6a94; --warm:#f4ece0;
+  --dom:#7c4dff; --dom2:#a855f7; --domdeep:#2a1a63;
+  --cy:#00e0ff; --mg:#ff2d95; --ac:#b6ff3d; --am:#ffb020;
+  --ok:#3ddc84; --warn:#ffb020; --err:#ff4d5e; --info:#38bdf8;
+  --rowh:24px; --topH:58px; --statH:26px;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --disp:'Space Grotesk',system-ui,sans-serif; --ui:'Inter',system-ui,-apple-system,sans-serif;
+}
+html[data-theme="phosphor"]{--dom:#12b981;--dom2:#34d399;--domdeep:#06392c;--cy:#5eead4;--mg:#ff5ea8;--ac:#c6ff4f}
+html[data-theme="amber"]{--dom:#e0761b;--dom2:#fbbf24;--domdeep:#4a2408;--cy:#ffd166;--mg:#ff5d73;--ac:#a3e635}
+html[data-theme="ice"]{--dom:#2563eb;--dom2:#38bdf8;--domdeep:#0b2559;--cy:#7dd3fc;--mg:#c084fc;--ac:#4ade80}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--txt);font-family:var(--ui);font-size:13px;overflow:hidden;
+  -webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#bg .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;mix-blend-mode:screen}
+#bg .b1{width:60vw;height:60vw;left:-14vw;top:-22vw;background:radial-gradient(circle,var(--dom) 0%,transparent 68%);animation:drift1 34s ease-in-out infinite}
+#bg .b2{width:52vw;height:52vw;right:-16vw;top:-10vw;background:radial-gradient(circle,var(--mg) 0%,transparent 70%);opacity:.24;animation:drift2 41s ease-in-out infinite}
+#bg .b3{width:64vw;height:46vw;left:24vw;bottom:-26vw;background:radial-gradient(circle,var(--cy) 0%,transparent 70%);opacity:.18;animation:drift1 47s ease-in-out infinite reverse}
+@keyframes drift1{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(6vw,4vw,0) scale(1.12)}}
+@keyframes drift2{0%,100%{transform:translate3d(0,0,0) scale(1.05)}50%{transform:translate3d(-7vw,6vw,0) scale(.92)}}
+#bg .grid{position:absolute;inset:0;opacity:.5;background-image:linear-gradient(rgba(124,77,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(124,77,255,.055) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 78%);mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 78%)}
+#bg .grain{position:absolute;inset:-200%;opacity:.045;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 6s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-2%)}100%{transform:translate(0,0)}}
+#bg .scan{position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(255,255,255,.016) 0 1px,transparent 1px 3px);opacity:.6}
+*::-webkit-scrollbar{width:11px;height:11px}
+*::-webkit-scrollbar-track{background:linear-gradient(180deg,var(--bg2),#0d0d1a);border-left:1px solid var(--line)}
+*::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--dom),var(--domdeep));border:2px solid var(--bg2);border-radius:8px}
+*::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--dom2),var(--dom))}
+*::-webkit-scrollbar-corner{background:var(--bg2)}
+*{scrollbar-color:var(--dom) var(--bg2);scrollbar-width:thin}
+#top{position:relative;z-index:30;height:var(--topH);flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:0 14px;
+  background:linear-gradient(180deg,rgba(16,16,32,.92),rgba(10,10,20,.86));backdrop-filter:blur(18px);
+  border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(124,77,255,.18),0 10px 34px -18px #000}
+.brand{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.brand svg{width:30px;height:30px;filter:drop-shadow(0 0 9px rgba(124,77,255,.65))}
+.brand .wm{font-family:var(--disp);font-weight:700;font-size:16px;letter-spacing:.16em;line-height:1;
+  background:linear-gradient(92deg,var(--warm),var(--dom2) 55%,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .sub{font-size:9.5px;color:var(--faint);letter-spacing:.2em;text-transform:uppercase;margin-top:3px}
+.filechip{display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid var(--line2);border-radius:99px;
+  background:linear-gradient(120deg,rgba(124,77,255,.16),rgba(0,224,255,.07));max-width:250px;cursor:pointer;transition:.18s}
+.filechip:hover{border-color:var(--dom2);box-shadow:0 0 0 3px rgba(124,77,255,.12)}
+.filechip .nm{font-family:var(--mono);font-size:11.5px;color:var(--warm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filechip .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--ac);flex:0 0 auto;animation:pulse 2.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.filechip .arch{font-family:var(--mono);font-size:9.5px;color:var(--cy);border-left:1px solid var(--line2);padding-left:8px;white-space:nowrap}
+#tabs{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;border:0;background:transparent;color:var(--dim);font-family:var(--ui);font-size:12px;font-weight:500;
+  padding:8px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:.16s;display:flex;align-items:center;gap:6px}
+.tab:hover{color:var(--txt);background:rgba(124,77,255,.1)}
+.tab.on{color:var(--warm);background:linear-gradient(180deg,rgba(124,77,255,.26),rgba(124,77,255,.08))}
+.tab.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,var(--dom2),var(--cy));box-shadow:0 0 10px var(--dom2);animation:grow .28s ease}
+@keyframes grow{from{transform:scaleX(.2);opacity:0}to{transform:scaleX(1);opacity:1}}
+.tab .cnt{font-family:var(--mono);font-size:9px;color:var(--faint);background:rgba(255,255,255,.05);padding:1px 4px;border-radius:4px}
+.tab.on .cnt{color:var(--cy)}
+.topright{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.btn{border:1px solid var(--line2);background:var(--surf2);color:var(--dim);font-family:var(--ui);font-size:11.5px;font-weight:500;
+  padding:7px 11px;border-radius:8px;cursor:pointer;transition:.16s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{color:var(--txt);border-color:var(--line3);background:var(--over);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.primary{background:linear-gradient(120deg,var(--dom),var(--mg));border-color:transparent;color:#fff;font-weight:600;
+  box-shadow:0 6px 20px -8px var(--dom),inset 0 1px 0 rgba(255,255,255,.22)}
+.btn.primary:hover{box-shadow:0 10px 26px -8px var(--mg),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn.ghost{background:transparent}
+.btn.sm{padding:4px 8px;font-size:10.5px;border-radius:6px}
+.btn.on{color:var(--ac);border-color:color-mix(in srgb,var(--ac) 45%,transparent);background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.btn.danger:hover{color:var(--err);border-color:var(--err)}
+.kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--faint);background:#0c0c18}
+#app{position:relative;z-index:10;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:272px minmax(0,1fr) 318px}
+aside{background:linear-gradient(180deg,rgba(13,13,26,.9),rgba(9,9,18,.94));backdrop-filter:blur(10px);min-height:0;display:flex;flex-direction:column}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+.railscroll{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;padding-bottom:14px}
+.sect{border-bottom:1px solid var(--line)}
+.sect-h{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:9px 12px;
+  background:#0e0e1cf2;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.sect-h h3{font-family:var(--disp);font-size:10.5px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:var(--dim)}
+.sect-h .n{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-left:auto}
+.sect-b{padding:8px 10px}
+.dropzone{margin:10px;padding:14px 12px;border:1.5px dashed var(--line3);border-radius:11px;text-align:center;cursor:pointer;
+  background:linear-gradient(150deg,rgba(124,77,255,.12),rgba(0,224,255,.05));transition:.18s}
+.dropzone:hover{border-color:var(--cy);background:linear-gradient(150deg,rgba(0,224,255,.16),rgba(124,77,255,.1));transform:translateY(-1px)}
+.dropzone svg{width:22px;height:22px;stroke:var(--cy);margin-bottom:6px}
+.dropzone b{display:block;font-size:12px;color:var(--warm);font-weight:600}
+.dropzone span{display:block;font-size:10px;color:var(--faint);margin-top:3px;line-height:1.5;font-family:var(--mono)}
+.srch{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#0a0a16;border-radius:8px;padding:6px 9px;margin:0 10px 8px}
+.srch:focus-within{border-color:var(--dom);box-shadow:0 0 0 3px rgba(124,77,255,.13)}
+.srch input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--txt);font-family:var(--mono);font-size:11.5px}
+.srch input::placeholder{color:var(--faint)}
+.srch svg{width:12px;height:12px;stroke:var(--faint);flex:0 0 auto}
+.item{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:7px;cursor:pointer;transition:.13s;border:1px solid transparent;position:relative}
+.item:hover{background:rgba(124,77,255,.11);border-color:var(--line)}
+.item.on{background:linear-gradient(90deg,rgba(124,77,255,.3),rgba(124,77,255,.05));border-color:color-mix(in srgb,var(--dom2) 50%,transparent)}
+.item.on::before{content:"";position:absolute;left:-10px;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+.item .addr{font-family:var(--mono);font-size:10px;color:var(--cy);flex:0 0 auto;opacity:.85}
+.item .nm{font-family:var(--mono);font-size:11.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.item .meta{font-family:var(--mono);font-size:9.5px;color:var(--faint);flex:0 0 auto}
+.item.imp .nm{color:var(--mg)}
+.item .grip{cursor:grab;color:var(--faint);font-size:11px;letter-spacing:-1px}
+.item.dragover{border-color:var(--ac);background:rgba(182,255,61,.09)}
+.item.dragging{opacity:.35}
+.spec{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;cursor:pointer;border:1px solid var(--line);
+  background:linear-gradient(120deg,rgba(124,77,255,.07),transparent);margin-bottom:6px;transition:.16s}
+.spec:hover{border-color:var(--dom2);transform:translateX(2px)}
+.spec.on{border-color:var(--cy);background:linear-gradient(120deg,rgba(0,224,255,.14),rgba(124,77,255,.08))}
+.spec .ic{width:28px;height:26px;border-radius:6px;display:grid;place-items:center;font-family:var(--mono);font-size:8px;font-weight:700;
+  background:linear-gradient(140deg,var(--domdeep),#0d0d1c);border:1px solid var(--line2);color:var(--cy);flex:0 0 auto}
+.spec.up .ic{color:var(--ac);border-color:color-mix(in srgb,var(--ac) 40%,transparent)}
+.spec .t{min-width:0;flex:1}
+.spec .t b{display:block;font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--warm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spec .t span{font-size:9.5px;color:var(--faint)}
+#center{display:flex;flex-direction:column;min-width:0;min-height:0;background:linear-gradient(180deg,rgba(8,8,16,.55),rgba(6,6,12,.75))}
+#ctools{flex:0 0 auto;height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);background:rgba(13,13,26,.6);overflow-x:auto;scrollbar-width:none}
+#ctools::-webkit-scrollbar{display:none}
+.crumb{font-family:var(--mono);font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:7px;white-space:nowrap}
+.crumb b{color:var(--warm);font-weight:500}
+.crumb .sep{color:var(--line3)}
+#view{flex:1;min-height:0;position:relative;overflow:hidden}
+.pane{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
+.scroll{overflow:auto;flex:1;min-height:0}
+.pad{padding:16px}
+#console{flex:0 0 auto;height:132px;border-top:1px solid var(--line);display:flex;flex-direction:column;background:rgba(8,8,16,.85)}
+#console.min{height:31px}
+.ch{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.ch h3{font-family:var(--disp);font-size:10px;letter-spacing:.19em;text-transform:uppercase;color:var(--dim)}
+.ch .n{font-family:var(--mono);font-size:9.5px;color:var(--faint)}
+#log{overflow-y:auto;flex:1;min-height:0;padding:5px 12px 8px;font-family:var(--mono);font-size:11px;line-height:1.65}
+#console.min #log{display:none}
+.lg{display:flex;gap:9px;animation:fadein .25s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.lg .t{color:var(--faint);flex:0 0 auto}
+.lg .l{flex:0 0 auto;width:38px;font-weight:700;font-size:9.5px;padding-top:1px}
+.lg.info .l{color:var(--info)}.lg.ok .l{color:var(--ok)}.lg.warn .l{color:var(--warn)}.lg.err .l{color:var(--err)}.lg.lift .l{color:var(--mg)}
+.lg .m{color:var(--dim);word-break:break-word}
+.lg.ok .m{color:#c9f7dd}.lg.err .m{color:#ffc3c9}
+#status{flex:0 0 auto;height:var(--statH);display:flex;align-items:center;gap:12px;padding:0 12px;border-top:1px solid var(--line);
+  background:linear-gradient(90deg,#0c0c1a,#12122a,#0c0c1a);font-family:var(--mono);font-size:10px;color:var(--faint);overflow:hidden;white-space:nowrap}
+#status b{color:var(--cy);font-weight:500}
+#status .g{display:flex;align-items:center;gap:5px}
+#status .push{margin-left:auto}
+.led{width:5px;height:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 7px var(--ok);animation:pulse 2s infinite}
+.led.busy{background:var(--am);box-shadow:0 0 7px var(--am)}
+.ctl{padding:9px 12px;border-bottom:1px solid rgba(36,36,66,.6)}
+.ctl-l{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.ctl-l label{font-size:10.5px;color:var(--dim);font-weight:500;letter-spacing:.04em}
+.ctl-l .v{font-family:var(--mono);font-size:10px;color:var(--ac)}
+select,input[type=text],input[type=number],textarea{width:100%;background:#0a0a16;border:1px solid var(--line);color:var(--txt);
+  border-radius:7px;padding:6px 8px;font-family:var(--mono);font-size:11px;outline:0;transition:.15s}
+select:focus,input:focus,textarea:focus{border-color:var(--dom);box-shadow:0 0 0 3px rgba(124,77,255,.13)}
+select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236d6a94' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:22px;cursor:pointer}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:linear-gradient(90deg,var(--dom),var(--cy))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--warm);border:2px solid var(--dom);box-shadow:0 0 10px rgba(124,77,255,.8)}
+input[type=range]::-moz-range-track{height:4px;border-radius:3px;background:linear-gradient(90deg,var(--dom),var(--cy))}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--warm);border:2px solid var(--dom)}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#0a0a16}
+.seg button{flex:1;border:0;background:transparent;color:var(--faint);font-family:var(--mono);font-size:10.5px;padding:6px 4px;cursor:pointer;transition:.14s}
+.seg button:hover{color:var(--txt);background:rgba(124,77,255,.12)}
+.seg button.on{background:linear-gradient(180deg,var(--dom),var(--domdeep));color:#fff}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;cursor:pointer;transition:.14s;border-bottom:1px solid rgba(36,36,66,.45)}
+.sw:hover{background:rgba(124,77,255,.07)}
+.sw span{font-size:11px;color:var(--dim)}
+.sw:hover span{color:var(--txt)}
+.track{width:32px;height:17px;border-radius:99px;background:#1a1a30;border:1px solid var(--line2);position:relative;flex:0 0 auto;transition:.2s}
+.track::after{content:"";position:absolute;left:2px;top:1.5px;width:11px;height:11px;border-radius:50%;background:var(--faint);transition:.2s}
+.sw.on .track{background:linear-gradient(90deg,var(--domdeep),var(--dom));border-color:var(--dom2);box-shadow:0 0 10px -2px var(--dom)}
+.sw.on .track::after{left:17px;background:var(--ac);box-shadow:0 0 8px var(--ac)}
+.sw.on span{color:var(--txt)}
+.hero{border:1px solid var(--line2);border-radius:14px;padding:18px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,rgba(124,77,255,.16),rgba(0,224,255,.05) 45%,rgba(255,45,149,.09));margin-bottom:14px}
+.hero::after{content:"";position:absolute;right:-60px;top:-70px;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,var(--dom) 0%,transparent 66%);opacity:.35;filter:blur(30px)}
+.hero h1{font-family:var(--disp);font-size:26px;font-weight:700;letter-spacing:-.01em;color:var(--warm);position:relative;word-break:break-all}
+.hero .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
+.badge{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:99px;border:1px solid var(--line2);color:var(--dim);background:rgba(10,10,22,.6)}
+.badge.cy{color:var(--cy);border-color:color-mix(in srgb,var(--cy) 40%,transparent)}
+.badge.mg{color:var(--mg);border-color:color-mix(in srgb,var(--mg) 40%,transparent)}
+.badge.ac{color:var(--ac);border-color:color-mix(in srgb,var(--ac) 40%,transparent)}
+.badge.am{color:var(--am);border-color:color-mix(in srgb,var(--am) 40%,transparent)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:12px;background:linear-gradient(160deg,rgba(21,21,42,.8),rgba(11,11,22,.85));padding:14px;position:relative;overflow:hidden}
+.card h4{font-family:var(--disp);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+.stat{font-family:var(--mono);font-size:26px;font-weight:700;color:var(--warm);line-height:1}
+.stat.cy{color:var(--cy)}.stat.ac{color:var(--ac)}.stat.mg{color:var(--mg)}.stat.am{color:var(--am)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed rgba(51,51,92,.55);font-family:var(--mono);font-size:11px}
+.kv:last-child{border:0}
+.kv .k{color:var(--faint)}.kv .v{color:var(--txt);text-align:right;word-break:break-all}
+.kv .v.cy{color:var(--cy)}.kv .v.ac{color:var(--ac)}.kv .v.mg{color:var(--mg)}
+.memmap{display:flex;height:36px;border-radius:8px;overflow:hidden;border:1px solid var(--line2);background:#08080f}
+.memmap div{position:relative;cursor:pointer;transition:.15s;min-width:2px}
+.memmap div:hover{filter:brightness(1.6)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:9px;font-family:var(--mono);font-size:10px;color:var(--dim)}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
+.sec-check{display:flex;align-items:flex-start;gap:9px;padding:7px 0;border-bottom:1px dashed rgba(51,51,92,.5)}
+.sec-check:last-child{border:0}
+.sec-check .m{width:17px;height:17px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:700;flex:0 0 auto;margin-top:1px}
+.sec-check.y .m{background:rgba(61,220,132,.16);color:var(--ok);border:1px solid rgba(61,220,132,.4)}
+.sec-check.n .m{background:rgba(255,77,94,.14);color:var(--err);border:1px solid rgba(255,77,94,.38)}
+.sec-check b{font-size:11.5px;color:var(--txt);display:block;font-weight:600}
+.sec-check span{font-size:10.5px;color:var(--faint)}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px}
+th{text-align:left;font-weight:500;color:var(--faint);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;padding:7px 9px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:#0d0d1c;z-index:2;white-space:nowrap}
+td{padding:5px 9px;border-bottom:1px solid rgba(36,36,66,.5);color:var(--dim);white-space:nowrap}
+tbody tr{cursor:pointer;transition:.12s}
+tbody tr:hover{background:rgba(124,77,255,.1)}
+td.n{color:var(--warm)}td.cy{color:var(--cy)}td.mg{color:var(--mg)}td.ac{color:var(--ac)}td.am{color:var(--am)}
+.bar{height:5px;border-radius:3px;background:#1a1a30;overflow:hidden;min-width:52px}
+.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--cy),var(--mg))}
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);flex:1;min-height:0}
+.split.nosplit{grid-template-columns:minmax(0,1fr)}
+.codepane{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line)}
+.split.nosplit .codepane{border-right:0}
+.paneh{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);background:rgba(15,15,30,.7);flex-wrap:wrap}
+.paneh .t{font-family:var(--disp);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.paneh .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.codewrap{overflow:auto;flex:1;min-height:0;padding:8px 0 40px;font-family:var(--mono);font-size:12.2px;line-height:1.62}
+.cl{display:flex;padding:0 12px 0 0;cursor:pointer;border-left:2px solid transparent;transition:background .1s}
+.cl:hover{background:rgba(124,77,255,.09)}
+.cl.hl{background:rgba(0,224,255,.13);border-left-color:var(--cy)}
+.cl .ln{flex:0 0 auto;width:38px;text-align:right;padding-right:10px;color:#4a4770;user-select:none;font-size:10.5px}
+.cl .ca{flex:0 0 auto;width:78px;color:#5b5890;font-size:10px;padding-top:2px;user-select:none}
+.cl code{white-space:pre;flex:1;min-width:0}
+.cl.brk .ln{color:var(--mg)}
+.cm{color:#5f6b8a;font-style:italic}.str{color:var(--ac)}.num{color:var(--am)}
+.kw{color:var(--mg);font-weight:500}.ty{color:var(--cy)}.fn{color:#c9a6ff}.id{color:var(--txt)}
+.pun{color:#7e7aa8}.op{color:var(--mg)}.lbl{color:var(--am);font-weight:500}.vr{color:#ffd9a8}
+.asmrow{display:flex;gap:10px;padding:0 12px;height:var(--rowh);align-items:center;font-family:var(--mono);font-size:11.8px;cursor:pointer;border-left:2px solid transparent}
+.asmrow:hover{background:rgba(124,77,255,.09)}
+.asmrow.hl{background:rgba(0,224,255,.13);border-left-color:var(--cy)}
+.asmrow.fnrow{background:linear-gradient(90deg,rgba(124,77,255,.22),transparent);border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.asmrow .a{color:var(--cy);flex:0 0 auto;width:82px;opacity:.9}
+.asmrow .b{color:#57548a;flex:0 0 auto;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asmrow .m{flex:0 0 auto;width:74px;font-weight:700}
+.asmrow .o{color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asmrow .c{color:#5f6b8a;font-style:italic;margin-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-flow,.m-call{color:var(--mg)}.m-ret{color:var(--err)}.m-arith{color:var(--ac)}
+.m-move{color:#8fd4ff}.m-stack{color:var(--am)}.m-nop{color:#55527e}.m-io{color:var(--cy)}.m-sse{color:#c9a6ff}.m-bad{color:var(--err)}.m-logic{color:#7fe3c0}
+.o-reg{color:#8fd4ff}.o-imm{color:var(--am)}.o-mem{color:var(--txt)}.o-adr{color:var(--mg)}.o-ptr{color:#6d6a94}.o-sym{color:var(--ac)}
+.vl{position:relative;overflow:auto;flex:1;min-height:0}
+.vl-pad{width:1px}
+.vl-body{position:absolute;top:0;left:0;right:0;will-change:transform}
+.hexrow{display:flex;height:var(--rowh);align-items:center;font-family:var(--mono);font-size:11.6px;padding:0 12px;cursor:pointer}
+.hexrow:hover{background:rgba(124,77,255,.08)}
+.hexrow .off{color:var(--cy);width:88px;flex:0 0 auto;opacity:.85}
+.hexrow .bytes{display:flex;flex:0 0 auto}
+.hexrow .by{width:23px;text-align:center;color:var(--dim);border-radius:3px}
+.hexrow .by.z{color:#3f3d63}.hexrow .by.p{color:var(--warm)}.hexrow .by.hi{color:var(--am)}
+.hexrow .by.sel{background:var(--mg);color:#fff;box-shadow:0 0 10px -2px var(--mg)}
+.hexrow .by:hover{background:rgba(0,224,255,.22)}
+.hexrow .asc{margin-left:14px;color:var(--ac);letter-spacing:.5px;white-space:pre}
+.hexrow .asc .np{color:#3f3d63}
+.hexbar{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:8px 12px;border-top:1px solid var(--line);background:rgba(13,13,26,.85);font-family:var(--mono);font-size:10.5px;color:var(--faint);flex-wrap:wrap}
+.hexbar b{color:var(--warm);font-weight:500}
+.hexbar .sp{color:var(--line3)}
+.vt{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:rgba(13,13,26,.5)}
+.navgrp{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#0a0a16}
+.navgrp .lbl{font-family:var(--mono);font-size:10px;color:var(--faint);padding:0 6px;white-space:nowrap}
+.chip{font-family:var(--mono);font-size:10px;padding:4px 9px;border-radius:99px;border:1px solid var(--line);background:#0a0a16;color:var(--faint);cursor:pointer;transition:.14s}
+.chip:hover{color:var(--txt);border-color:var(--line3)}
+.chip.on{background:linear-gradient(120deg,var(--dom),var(--domdeep));color:#fff;border-color:transparent}
+.strrow{display:flex;align-items:center;gap:10px;height:var(--rowh);padding:0 12px;font-family:var(--mono);font-size:11.5px;cursor:pointer;border-left:2px solid transparent}
+.strrow:hover{background:rgba(124,77,255,.09)}
+.strrow.sel{background:rgba(0,224,255,.1);border-left-color:var(--cy)}
+.strrow .ck{width:13px;height:13px;border-radius:3px;border:1px solid var(--line3);flex:0 0 auto;display:grid;place-items:center;font-size:9px;color:#06060c}
+.strrow.sel .ck{background:var(--ac);border-color:var(--ac)}
+.strrow .a{color:var(--cy);width:80px;flex:0 0 auto}
+.strrow .sc{color:var(--mg);width:78px;flex:0 0 auto;overflow:hidden;text-overflow:ellipsis}
+.strrow .ln{color:var(--faint);width:38px;flex:0 0 auto;text-align:right}
+.strrow .s{color:var(--ac);white-space:pre;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.cfg{border:1px solid var(--line);border-radius:10px;background:linear-gradient(160deg,#0d0d1e,#08080f);overflow:auto;max-height:300px}
+.cfg svg{display:block}
+.cfg .bb{cursor:pointer}
+.cfg .bb rect{fill:#141428;stroke:var(--line3);stroke-width:1;transition:.15s}
+.cfg .bb:hover rect{fill:#1d1d3c;stroke:var(--cy)}
+.cfg .bb.on rect{fill:rgba(124,77,255,.3);stroke:var(--mg);stroke-width:1.6}
+.cfg .bb text{font-family:var(--mono);font-size:9px;fill:var(--dim);pointer-events:none}
+.cfg .bb text.a{fill:var(--cy)}
+.cfg .bb.on text{fill:var(--warm)}
+.cfg path{fill:none;stroke-width:1.3}
+.cfg .e-t{stroke:var(--ac)}.cfg .e-f{stroke:var(--am)}.cfg .e-j{stroke:var(--mg)}.cfg .e-n{stroke:#4b4878}.cfg .e-b{stroke:var(--cy);stroke-dasharray:3 3}
+.cfgnote{border:1px dashed var(--line2);border-radius:10px;padding:14px;font-size:11.5px;color:var(--faint);line-height:1.7;background:rgba(13,13,26,.6)}
+.cfgnote b{color:var(--dim)}
+.empty{display:grid;place-items:center;height:100%;text-align:center;padding:30px}
+.empty .in{max-width:440px}
+.empty svg{width:56px;height:56px;stroke:var(--line3);margin-bottom:14px}
+.empty h3{font-family:var(--disp);font-size:17px;color:var(--dim);margin-bottom:7px}
+.empty p{font-size:12px;color:var(--faint);line-height:1.6}
+.notice{display:flex;gap:9px;align-items:flex-start;padding:9px 12px;border-bottom:1px solid var(--line);
+  background:linear-gradient(90deg,rgba(255,176,32,.12),transparent);font-size:11px;color:var(--am);line-height:1.55}
+.notice b{color:var(--warm)}
+#drawer{position:fixed;top:var(--topH);bottom:var(--statH);right:0;width:404px;max-width:92vw;z-index:60;
+  background:linear-gradient(180deg,#12122a,#0a0a16);border-left:1px solid var(--line2);box-shadow:-30px 0 70px -30px #000;
+  transform:translateX(105%);transition:transform .3s cubic-bezier(.22,1,.36,1);display:flex;flex-direction:column}
+#drawer.open{transform:none}
+.dh{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.dh .t{font-family:var(--mono);font-size:13px;color:var(--warm);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.db{overflow-y:auto;flex:1;min-height:0;padding:14px}
+.dsec{margin-bottom:16px}
+.dsec h5{font-family:var(--disp);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin-bottom:8px}
+.xref{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;background:#0c0c1a;border:1px solid var(--line);margin-bottom:5px;cursor:pointer;font-family:var(--mono);font-size:10.5px}
+.xref:hover{border-color:var(--cy);color:var(--cy)}
+.xref .d{color:var(--mg);font-size:9px}
+textarea{resize:vertical;min-height:62px;line-height:1.5}
+#palette{position:fixed;inset:0;z-index:90;display:none;background:var(--scrim);backdrop-filter:blur(6px);padding:11vh 16px 16px}
+#palette.open{display:block;animation:fadein .16s ease}
+.pbox{max-width:660px;margin:0 auto;background:linear-gradient(180deg,#16162e,#0c0c1a);border:1px solid var(--line2);border-radius:14px;
+  box-shadow:0 40px 90px -30px #000,0 0 0 1px rgba(124,77,255,.2);overflow:hidden;animation:pop .22s cubic-bezier(.22,1,.36,1)}
+@keyframes pop{from{transform:translateY(-12px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.pbox input{border:0;border-radius:0;border-bottom:1px solid var(--line);padding:15px 17px;font-size:14px;background:transparent}
+.pbox input:focus{box-shadow:none}
+.pres{max-height:52vh;overflow-y:auto;padding:6px}
+.pr{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:8px;cursor:pointer;font-family:var(--mono);font-size:12px}
+.pr.on{background:linear-gradient(90deg,rgba(124,77,255,.34),rgba(124,77,255,.06))}
+.pr .k{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--faint);flex:0 0 auto;font-family:var(--ui)}
+.pr .n{color:var(--txt);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr .a{color:var(--cy);font-size:10px}
+#toasts{position:fixed;left:50%;bottom:calc(var(--statH) + 16px);transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:11px;padding:10px 14px;border-radius:10px;background:linear-gradient(120deg,#1a1a34,#101020);
+  border:1px solid var(--line2);box-shadow:0 20px 44px -20px #000;font-size:12px;color:var(--txt);animation:tin .26s cubic-bezier(.22,1,.36,1);max-width:min(92vw,520px)}
+@keyframes tin{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.toast.out{animation:tout .2s ease forwards}
+@keyframes tout{to{transform:translateY(10px);opacity:0}}
+.toast .i{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+.toast.ok .i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.toast.err .i{background:var(--err);box-shadow:0 0 8px var(--err)}
+.toast.info .i{background:var(--cy);box-shadow:0 0 8px var(--cy)}
+.toast.warn .i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+#drop{position:fixed;inset:0;z-index:95;display:none;place-items:center;background:rgba(6,6,14,.86);backdrop-filter:blur(9px)}
+#drop.on{display:grid}
+#drop .in{border:2px dashed var(--dom2);border-radius:20px;padding:52px 64px;text-align:center;background:rgba(124,77,255,.09)}
+#drop h2{font-family:var(--disp);font-size:23px;color:var(--warm);margin-bottom:8px}
+#drop p{color:var(--dim);font-family:var(--mono);font-size:12px}
+.menu{position:absolute;z-index:80;background:linear-gradient(180deg,#17172f,#0d0d1c);border:1px solid var(--line2);border-radius:10px;box-shadow:0 24px 54px -22px #000;padding:5px;min-width:236px;animation:pop .16s ease}
+.menu button{display:flex;width:100%;align-items:center;gap:9px;border:0;background:transparent;color:var(--dim);font-family:var(--ui);font-size:11.5px;padding:8px 10px;border-radius:7px;cursor:pointer;text-align:left}
+.menu button:hover{background:rgba(124,77,255,.18);color:var(--txt)}
+.menu button .h{margin-left:auto;font-family:var(--mono);font-size:9.5px;color:var(--faint)}
+.menu .hd{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);padding:7px 10px 4px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+#scan{position:absolute;inset:0;z-index:40;pointer-events:none;display:none}
+#scan.on{display:block}
+#scan .beam{position:absolute;left:0;right:0;height:130px;background:linear-gradient(180deg,transparent,rgba(0,224,255,.13),rgba(182,255,61,.22),transparent);animation:beam .85s cubic-bezier(.4,0,.2,1);box-shadow:0 0 40px rgba(0,224,255,.3)}
+@keyframes beam{from{top:-130px}to{top:100%}}
+#progress{position:absolute;inset:0;z-index:45;display:none;place-items:center;background:rgba(6,6,14,.72);backdrop-filter:blur(4px)}
+#progress.on{display:grid}
+.pcard{width:min(460px,88%);border:1px solid var(--line2);border-radius:14px;padding:20px;
+  background:linear-gradient(160deg,#17172f,#0b0b18);box-shadow:0 30px 70px -30px #000}
+.pcard h3{font-family:var(--disp);font-size:15px;color:var(--warm);margin-bottom:4px}
+.pcard .pstage{font-family:var(--mono);font-size:11px;color:var(--cy);margin-bottom:14px}
+.ptrack{height:7px;border-radius:5px;background:#12122a;border:1px solid var(--line);overflow:hidden}
+.ptrack i{display:block;height:100%;width:0%;border-radius:5px;background:linear-gradient(90deg,var(--dom),var(--cy),var(--ac));
+  box-shadow:0 0 14px -2px var(--cy);transition:width .18s ease}
+.pmeta{display:flex;justify-content:space-between;margin-top:9px;font-family:var(--mono);font-size:10px;color:var(--faint)}
+.pcard .prow{display:flex;gap:8px;margin-top:15px;align-items:center}
+.pcard .hint{font-size:10.5px;color:var(--faint);line-height:1.5;flex:1}
+.rev{opacity:0;transform:translateY(9px);animation:rev .5s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes rev{to{opacity:1;transform:none}}
+.mobtoggle{display:none}
+@media(max-width:1240px){
+  #app{grid-template-columns:250px minmax(0,1fr)}
+  #right{position:fixed;top:var(--topH);bottom:var(--statH);right:0;width:308px;z-index:55;transform:translateX(105%);transition:transform .3s cubic-bezier(.22,1,.36,1);box-shadow:-24px 0 60px -26px #000}
+  #right.open{transform:none}
+  .mobtoggle.r{display:inline-flex}
+}
+@media(max-width:980px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  #left{position:fixed;top:var(--topH);bottom:var(--statH);left:0;width:274px;z-index:55;transform:translateX(-105%);transition:transform .3s cubic-bezier(.22,1,.36,1);box-shadow:24px 0 60px -26px #000}
+  #left.open{transform:none}
+  .mobtoggle.l{display:inline-flex}
+  .brand .sub{display:none}
+  .filechip{max-width:140px}
+  .split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,.85fr)}
+  .codepane{border-right:0;border-bottom:1px solid var(--line)}
+}
+@media(max-width:720px){
+  .brand .wm{font-size:13px}.filechip{display:none}.tab{padding:7px 9px;font-size:11px}
+  #console{height:100px}.hero h1{font-size:20px}.cl .ca{display:none}.topright .lbl{display:none}
+  #drop .in{padding:32px 22px}
+}
+</style>
+</head>
+<body>
+<div id="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grid"></div><div class="scan"></div><div class="grain"></div></div>
+
+<header id="top">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <path d="M20 2.6 34.5 11v18L20 37.4 5.5 29V11z" stroke="url(#g1)" stroke-width="1.6"/>
+      <path d="M20 9.4 28.6 14.4v10L20 29.4 11.4 24.4v-10z" fill="url(#g2)" opacity=".26"/>
+      <path d="M14.6 24.2V15.8h4.1c1.7 0 2.8.9 2.8 2.4 0 1.2-.7 2-1.9 2.3l2.3 3.7" stroke="#b6ff3d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="27.4" cy="16.2" r="1.5" fill="#ff2d95"/>
+      <defs><linearGradient id="g1" x1="5" y1="3" x2="35" y2="37"><stop stop-color="#7c4dff"/><stop offset="1" stop-color="#00e0ff"/></linearGradient>
+      <linearGradient id="g2" x1="11" y1="9" x2="29" y2="29"><stop stop-color="#ff2d95"/><stop offset="1" stop-color="#7c4dff"/></linearGradient></defs>
+    </svg>
+    <div><div class="wm">REVENANT</div><div class="sub">ELF → C decompiler</div></div>
+  </div>
+  <div class="filechip" id="fileChip" title="Current binary — click for overview">
+    <span class="dot"></span><span class="nm" id="fcName">—</span><span class="arch" id="fcArch">—</span>
+  </div>
+  <nav id="tabs"></nav>
+  <div class="topright">
+    <button class="btn ghost sm" id="btnPalette" title="Command palette"><span class="kbd">⌘K</span></button>
+    <button class="btn sm on" id="btnAudio" title="Mute all interface audio"><span id="audioIcon">◉</span><span class="lbl" id="audioLbl">AUDIO</span></button>
+    <button class="btn primary" id="btnOpen">↥ Upload ELF</button>
+    <input type="file" id="fileInput" hidden>
+  </div>
+</header>
+
+<main id="app">
+  <aside id="left">
+    <div class="railscroll">
+      <div class="dropzone" id="dropzone" title="Upload a Linux executable of any size">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M3.5 15v3.5A2.5 2.5 0 0 0 6 21h12a2.5 2.5 0 0 0 2.5-2.5V15"/></svg>
+        <b>Upload a Linux executable</b>
+        <span>drop anywhere · streamed &amp; chunked<br>large binaries welcome · ELF32/64</span>
+      </div>
+      <div class="sect">
+        <div class="sect-h"><h3>Library</h3><button class="btn sm ghost" id="btnForge" title="Forge a randomized specimen">⚒ Forge</button></div>
+        <div class="sect-b" id="specList"></div>
+      </div>
+      <div class="sect">
+        <div class="sect-h"><h3>Functions</h3><span class="n" id="fnCount">0</span></div>
+        <div class="srch"><svg viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke-width="1.5"/><path d="M10.6 10.6 14 14" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <input id="fnSearch" placeholder="filter functions…" spellcheck="false"></div>
+        <div class="sect-b" id="fnList" style="padding-top:0"></div>
+      </div>
+      <div class="sect">
+        <div class="sect-h"><h3>Bookmarks</h3><span class="n" id="bmCount">0</span><button class="btn sm ghost" id="btnBookmark" title="Bookmark current address">+ Add</button></div>
+        <div class="sect-b" id="bmList"></div>
+      </div>
+      <div class="sect" style="border-bottom:0">
+        <div class="sect-h"><h3>Saved views</h3><button class="btn sm ghost" id="btnSaveView">+ Save</button></div>
+        <div class="sect-b" id="viewList"></div>
+      </div>
+    </div>
+  </aside>
+
+  <section id="center">
+    <div id="ctools">
+      <button class="btn sm ghost mobtoggle l" id="tglLeft">☰</button>
+      <div class="crumb" id="crumb"></div>
+      <div style="margin-left:auto;display:flex;gap:6px;align-items:center" id="viewActions"></div>
+      <button class="btn sm ghost mobtoggle r" id="tglRight">⚙ Analysis</button>
+    </div>
+    <div id="view">
+      <div id="scan"><div class="beam"></div></div>
+      <div id="progress"><div class="pcard">
+        <h3 id="pgTitle">Analyzing binary</h3>
+        <div class="pstage" id="pgStage">preparing…</div>
+        <div class="ptrack"><i id="pgBar"></i></div>
+        <div class="pmeta"><span id="pgPct">0%</span><span id="pgDetail">—</span></div>
+        <div class="prow"><span class="hint">Chunked pipeline — the interface stays live while large files stream through.</span>
+          <button class="btn sm danger" id="pgCancel">Cancel</button></div>
+      </div></div>
+    </div>
+    <div id="console">
+      <div class="ch"><h3>Analysis log</h3><span class="n" id="logCount">0</span>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <button class="btn sm ghost" id="btnClearLog">Clear</button>
+          <button class="btn sm ghost" id="btnMinLog">▾</button>
+        </div>
+      </div>
+      <div id="log"></div>
+    </div>
+  </section>
+
+  <aside id="right">
+    <div class="sect-h" style="position:relative"><h3>Analysis controls</h3><span class="n">live</span>
+      <button class="btn sm ghost mobtoggle r" id="tglRight2" style="margin-left:6px">✕</button></div>
+    <div class="railscroll" id="ctlBody"></div>
+  </aside>
+</main>
+
+<footer id="status">
+  <span class="g"><i class="led"></i> <span id="stMode">READY</span></span>
+  <span class="g" id="stFile">—</span>
+  <span class="g" id="stArch">—</span>
+  <span class="g" id="stSel">sel <b>—</b></span>
+  <span class="g push" id="stPerf">—</span>
+  <span class="g" id="stHash">—</span>
+</footer>
+
+<div id="drawer"></div>
+<div id="palette"><div class="pbox"><input id="pInput" placeholder="Search functions, symbols, strings, sections or run a command…" spellcheck="false"><div class="pres" id="pRes"></div></div></div>
+<div id="toasts"></div>
+<div id="drop"><div class="in"><h2>Drop an ELF executable</h2><p>any size · streamed, chunked and lifted locally</p></div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   REVENANT — browser-native Linux ELF decompiler, large-file edition
+   windowed disassembly · paged hex · chunked cancellable pipelines
+   ===================================================================== */
+const S={elf:null,an:null,file:{name:"—",size:0},specimens:[],activeSpec:0,
+  tab:"decompile",fn:null,fnInsns:[],sel:null,selOff:null,lift:null,split:true,
+  opts:{flavor:"gnu",imm:"hex",indent:2,density:"cozy",minstr:5,strings:true,types:true,addrs:true,rawbytes:false,symbols:true,cfg:true,theme:"violet",
+        window:131072,hexPage:1048576},
+  fnSearch:"",strSearch:"",strSec:"all",strSort:"off",symSearch:"",symType:"all",symSort:"value",secSort:"idx",
+  strSel:new Set(),comments:{},renames:{},bookmarks:[],views:[],log:[],
+  vl:[],palette:false,pIdx:0,pItems:[],busy:false,token:null,
+  win:{anchor:0,insns:[],rows:[],region:null,end:0},hex:{page:0},
+  xrefs:new Map(),insnCache:new Map(),liftCache:new Map()};
+
+/* ---------- scheduler: real macrotask yield, no timer clamping ---------- */
+const YIELD=(()=>{const ch=new MessageChannel();const q=[];
+  ch.port1.onmessage=()=>{const f=q.shift();if(f)f();};
+  return ()=>new Promise(r=>{q.push(r);ch.port2.postMessage(0);});})();
+const CANCELLED="__rv_cancelled__";
+function ck(token){if(token&&token.cancelled)throw new Error(CANCELLED);}
+
+/* ---------- utilities ---------- */
+const $=(s,r)=>(r||document).querySelector(s);
+const $$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function hx(n,p){let v=Number(n);if(!isFinite(v))v=0;let s=Math.trunc(Math.abs(v)).toString(16);if(p)s=s.padStart(p,"0");return s;}
+function addr(n){return "0x"+hx(n,S.elf&&S.elf.is64?6:4);}
+function imm(n){if(n<0)return S.opts.imm==="hex"?"-0x"+hx(-n):String(n);return S.opts.imm==="hex"?"0x"+hx(n):String(n);}
+function alignUp(v,a){return Math.ceil(v/a)*a;}
+function hexToBytes(h){const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a;}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function bytesFmt(n){if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";if(n<1073741824)return (n/1048576).toFixed(1)+" MB";return (n/1073741824).toFixed(2)+" GB";}
+function stamp(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0");}
+function fnv1a(b){let h=0x811c9dc5;const step=Math.max(1,Math.floor(b.length/2000000));
+  for(let i=0;i<b.length;i+=step){h^=b[i];h=Math.imul(h,0x01000193)>>>0;}return h>>>0;}
+function download(name,data,mime){
+  const blob=data instanceof Blob?data:new Blob([data],{type:mime||"text/plain;charset=utf-8"});
+  const u=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),4000);}
+
+/* ---------- audio ---------- */
+const Audio_={ctx:null,master:null,on:true,
+  boot(){if(this.ctx)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    this.ctx=new C();this.master=this.ctx.createGain();this.master.gain.value=this.on?0.085:0;this.master.connect(this.ctx.destination);}catch(e){this.ctx=null;}},
+  set(v){this.on=v;if(this.master)this.master.gain.setTargetAtTime(v?0.085:0,this.ctx.currentTime,.02);},
+  tone(f,d,type,vol,slide){if(!this.on)return;this.boot();if(!this.ctx)return;
+    if(this.ctx.state==="suspended")this.ctx.resume();
+    const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain(),fl=this.ctx.createBiquadFilter();
+    fl.type="lowpass";fl.frequency.value=2600;o.type=type||"sine";o.frequency.setValueAtTime(f,t);
+    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,slide),t+d);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.5,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(fl);fl.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+.02);},
+  click(){this.tone(880,.045,"triangle",.28,660);},
+  tick(){this.tone(1500,.022,"square",.1);},
+  ok(){this.tone(660,.1,"sine",.4);setTimeout(()=>this.tone(990,.14,"sine",.34),75);},
+  err(){this.tone(190,.2,"sawtooth",.3,110);},
+  sweep(){this.tone(240,.42,"sine",.3,1400);setTimeout(()=>this.tone(1200,.12,"triangle",.16,700),240);}};
+
+/* ============================ SPECIMEN FORGE ============================ */
+const PT={NULL:0,LOAD:1,DYNAMIC:2,INTERP:3,NOTE:4,PHDR:6,GNU_STACK:0x6474e551,GNU_RELRO:0x6474e552};
+const SHT={NULL:0,PROGBITS:1,SYMTAB:2,STRTAB:3,RELA:4,DYNAMIC:6,NOBITS:8,REL:9,DYNSYM:11};
+const SHF={WRITE:1,ALLOC:2,EXEC:4};
+const SPEC_TEXT={
+  hello:"31ede80000000089c7b83c0000000f05554889e54883ec10c745fc00000000837dfc037d12488d3d00000000e8000000008345fc01ebe8488d3d00000000be2a00000031c0e80000000031c0c9c3",
+  checksum:"554889e548897de88975e4c745fc00000000c745f8000000008b45f83b45e47d17488b45e8486355f84801d00fb6000145fc8345f801ebe18b45fc5dc3554889e5488d3d00000000be10000000e80000000089c6488d3d0000000031c0e80000000031c05dc3",
+  fib:"554889e54883ec18897dec837dec017f058b45eceb208b45ec83e80189c7e8000000008945fc8b45ec83e80289c7e8000000000345fcc9c3554889e5bf0a000000e80000000089c6488d3d0000000031c0e80000000031c05dc3",
+  crackme:"554889e54883ec10897dfc488975f0837dfc027413488d3d00000000e800000000b801000000eb3c488b45f04883c008488b38488d3500000000e80000000085c07510488d3d00000000e80000000031c0eb11488d3d00000000e800000000b801000000c9c3"
+};
+const SPECS=[
+  {key:"hello",name:"hello.elf",desc:"loop / puts / printf",pie:false,entry:"_start",
+   labels:{_start:0,main:16,loop:31,done:55},funcs:[["_start",0,16],["main",16,62]],
+   fixups:[[3,"main"],[40,"msg"],[45,"puts@plt"],[58,"fmt"],[70,"printf@plt"]],
+   imports:["puts","printf"],rodata:[["msg","hello, reversed world"],["fmt","the answer is %d\n"]],
+   data:[["banner","REVENANT specimen 0x01\n"]]},
+  {key:"checksum",name:"checksum.elf",desc:"array walk / accumulator",pie:false,entry:"checksum",
+   labels:{checksum:0,cloop:25,cend:56,main:61},funcs:[["checksum",0,61],["main",61,41]],
+   fixups:[[68,"blob"],[78,"checksum"],[87,"cfmt"],[94,"printf@plt"]],
+   imports:["printf"],rodata:[["blob","Hello, world!\n\u0000\u0000"],["cfmt","checksum = 0x%04x\n"]],
+   data:[["stage","checksum-stage-2"]]},
+  {key:"fib",name:"fibonacci.elf",desc:"recursion / call graph",pie:false,entry:"fib",
+   labels:{fib:0,rec:22,fret:54,main:56},funcs:[["fib",0,56],["main",56,34]],
+   fixups:[[31,"fib"],[47,"fib"],[66,"fib"],[75,"ffmt"],[82,"printf@plt"]],
+   imports:["printf"],rodata:[["ffmt","fib(10) = %d\n"]],data:[["memo","memo-table-unused"]]},
+  {key:"crackme",name:"crackme.elf",desc:"PIE / strcmp / argv",pie:true,entry:"main",
+   labels:{main:0,ok:40,bad:83,cdone:100},funcs:[["main",0,102]],
+   fixups:[[24,"usage"],[29,"puts@plt"],[54,"pass"],[59,"strcmp@plt"],[70,"granted"],[75,"puts@plt"],[86,"denied"],[91,"puts@plt"]],
+   imports:["puts","strcmp"],
+   rodata:[["usage","usage: crackme <key>"],["pass","s3cr3t-k3y"],["granted","[+] access granted"],["denied","[-] access denied"]],
+   data:[["hint","the key is in .rodata"]]}
+];
+function mkSec(name,o){o=o||{};return {name,type:o.type===undefined?SHT.PROGBITS:o.type,flags:o.flags||0,align:o.align||1,
+  entsize:o.entsize||0,link:o.link||0,info:o.info||0,group:o.group===undefined?-1:o.group,b:[],fix:[],addr:0,off:0,size:0};}
+function p8(s,v){s.b.push(v&255);}
+function p16(s,v){s.b.push(v&255,(v>>8)&255);}
+function p32(s,v){v=v>>>0;s.b.push(v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255);}
+function p64(s,v){const bv=BigInt(v);for(let i=0n;i<8n;i++)s.b.push(Number((bv>>(8n*i))&255n));}
+function pB(s,arr){for(const x of arr)s.b.push(x&255);}
+function pS(s,str){for(let i=0;i<str.length;i++)s.b.push(str.charCodeAt(i)&255);s.b.push(0);}
+function padSec(s,a){while(s.b.length%a)s.b.push(0);}
+function fx(s,at,kind,get){s.fix.push({at,kind,get});}
+function buildSpecimen(spec){
+  const base=spec.pie?0:0x400000,secs=[];
+  const nullSec=mkSec("",{type:SHT.NULL,align:0});secs.push(nullSec);
+  const interp=mkSec(".interp",{flags:SHF.ALLOC,align:1,group:0});pS(interp,"/lib64/ld-linux-x86-64.so.2");
+  const dynsym=mkSec(".dynsym",{type:SHT.DYNSYM,flags:SHF.ALLOC,align:8,entsize:24,group:0,info:1});
+  const dynstr=mkSec(".dynstr",{type:SHT.STRTAB,flags:SHF.ALLOC,align:1,group:0});
+  const rela=mkSec(".rela.plt",{type:SHT.RELA,flags:SHF.ALLOC|0x40,align:8,entsize:24,group:0});
+  const plt=mkSec(".plt",{flags:SHF.ALLOC|SHF.EXEC,align:16,group:1});
+  const text=mkSec(".text",{flags:SHF.ALLOC|SHF.EXEC,align:16,group:1});
+  const rodata=mkSec(".rodata",{flags:SHF.ALLOC,align:8,group:2});
+  const dynamic=mkSec(".dynamic",{type:SHT.DYNAMIC,flags:SHF.ALLOC|SHF.WRITE,align:8,entsize:16,group:3});
+  const got=mkSec(".got.plt",{flags:SHF.ALLOC|SHF.WRITE,align:8,entsize:8,group:3});
+  const data=mkSec(".data",{flags:SHF.ALLOC|SHF.WRITE,align:8,group:3});
+  const bss=mkSec(".bss",{type:SHT.NOBITS,flags:SHF.ALLOC|SHF.WRITE,align:8,group:3});bss.size=64;
+  const symtab=mkSec(".symtab",{type:SHT.SYMTAB,align:8,entsize:24});
+  const strtab=mkSec(".strtab",{type:SHT.STRTAB,align:1});
+  const shstr=mkSec(".shstrtab",{type:SHT.STRTAB,align:1});
+  const comment=mkSec(".comment",{align:1});pS(comment,"GCC: (Revenant specimen forge) 13.2.0");
+  pB(text,hexToBytes(SPEC_TEXT[spec.key]));
+  const roOff={};for(const [k,v] of spec.rodata){roOff[k]=rodata.b.length;pS(rodata,v);}padSec(rodata,8);
+  const daOff={};for(const [k,v] of (spec.data||[])){daOff[k]=data.b.length;pS(data,v);}p64(data,0);padSec(data,8);
+  const imps=spec.imports,impIdx={};
+  pB(dynsym,new Array(24).fill(0));p8(dynstr,0);
+  imps.forEach((n,i)=>{impIdx[n]=i+1;const o=dynstr.b.length;pS(dynstr,n);
+    p32(dynsym,o);p8(dynsym,(1<<4)|2);p8(dynsym,0);p16(dynsym,0);p64(dynsym,0);p64(dynsym,0);});
+  pB(plt,[0xff,0x35,0,0,0,0]);fx(plt,2,"rel32",()=>got.addr+8);
+  pB(plt,[0xff,0x25,0,0,0,0]);fx(plt,8,"rel32",()=>got.addr+16);
+  pB(plt,[0x0f,0x1f,0x40,0x00]);
+  const pltAddr={};
+  imps.forEach((n,i)=>{const at=plt.b.length;pltAddr[n]=()=>plt.addr+at;
+    pB(plt,[0xff,0x25,0,0,0,0]);fx(plt,at+2,"rel32",()=>got.addr+24+8*i);
+    pB(plt,[0x68]);p32(plt,i);
+    pB(plt,[0xe9,0,0,0,0]);fx(plt,at+12,"rel32",()=>plt.addr);});
+  p64(got,0);fx(got,0,"abs64",()=>dynamic.addr);p64(got,0);p64(got,0);
+  imps.forEach((n,i)=>{const at=got.b.length;p64(got,0);fx(got,at,"abs64",()=>pltAddr[n]()+6);});
+  imps.forEach((n,i)=>{const at=rela.b.length;p64(rela,0);fx(rela,at,"abs64",()=>got.addr+24+8*i);
+    p64(rela,(BigInt(impIdx[n])<<32n)|7n);p64(rela,0);});
+  const DYN=[[5,()=>dynstr.addr],[6,()=>dynsym.addr],[10,()=>dynstr.b.length],[11,()=>24],
+             [3,()=>got.addr],[23,()=>rela.addr],[2,()=>rela.b.length],[20,()=>7],[21,()=>0],[0,()=>0]];
+  for(const [tag,get] of DYN){p64(dynamic,tag);const at=dynamic.b.length;p64(dynamic,0);fx(dynamic,at,"abs64",get);}
+  pB(symtab,new Array(24).fill(0));p8(strtab,0);
+  const symName=n=>{const o=strtab.b.length;pS(strtab,n);return o;};
+  const locals=Object.keys(spec.labels).filter(k=>!spec.funcs.some(f=>f[0]===k));
+  for(const l of locals){p32(symtab,symName(l));p8(symtab,0);p8(symtab,0);p16(symtab,6);p64(symtab,0);
+    fx(symtab,symtab.b.length-8,"abs64",()=>text.addr+spec.labels[l]);p64(symtab,0);}
+  for(const [k,v] of spec.rodata){p32(symtab,symName(k));p8(symtab,(1<<4)|1);p8(symtab,0);p16(symtab,7);p64(symtab,0);
+    fx(symtab,symtab.b.length-8,"abs64",()=>rodata.addr+roOff[k]);p64(symtab,v.length+1);}
+  symtab.info=1+locals.length+spec.rodata.length;
+  for(const [n,off,size] of spec.funcs){p32(symtab,symName(n));p8(symtab,(1<<4)|2);p8(symtab,0);p16(symtab,6);p64(symtab,0);
+    fx(symtab,symtab.b.length-8,"abs64",()=>text.addr+off);p64(symtab,size);}
+  for(const [k] of (spec.data||[])){p32(symtab,symName(k));p8(symtab,(1<<4)|1);p8(symtab,0);p16(symtab,9);p64(symtab,0);
+    fx(symtab,symtab.b.length-8,"abs64",()=>data.addr+daOff[k]);p64(symtab,32);}
+  secs.push(interp,dynsym,dynstr,rela,plt,text,rodata,dynamic,got,data,bss,symtab,strtab,shstr,comment);
+  const IDX={};secs.forEach((s,i)=>{IDX[s.name]=i;});
+  dynsym.link=IDX[".dynstr"];rela.link=IDX[".dynsym"];rela.info=IDX[".plt"];
+  symtab.link=IDX[".strtab"];dynamic.link=IDX[".dynstr"];
+  shstr.b.push(0);const nameAt={};
+  for(const s of secs){if(!s.name)continue;nameAt[s.name]=shstr.b.length;pS(shstr,s.name);}
+  const phnum=9;let off=64+phnum*56,group=0;
+  for(let i=1;i<secs.length;i++){const s=secs[i];
+    if(s.group>=0&&s.group!==group){off=alignUp(off,0x1000);group=s.group;}
+    off=alignUp(off,Math.max(1,s.align));s.off=off;
+    s.addr=(s.flags&SHF.ALLOC)?base+off:0;
+    if(s.type!==SHT.NOBITS)s.size=s.b.length;
+    off+=s.b.length;}
+  const shoff=alignUp(off,8),total=shoff+secs.length*64;
+  for(const s of secs)for(const f of s.fix){const v=f.get();
+    if(f.kind==="rel32"){const d=(v-(s.addr+f.at+4))|0;s.b[f.at]=d&255;s.b[f.at+1]=(d>>8)&255;s.b[f.at+2]=(d>>16)&255;s.b[f.at+3]=(d>>24)&255;}
+    else{const bv=BigInt(v);for(let i=0;i<8;i++)s.b[f.at+i]=Number((bv>>(8n*BigInt(i)))&255n);}}
+  for(const [at,sym] of spec.fixups){let target;
+    if(sym.endsWith("@plt"))target=pltAddr[sym.slice(0,-4)]();
+    else if(spec.labels[sym]!==undefined)target=text.addr+spec.labels[sym];
+    else target=rodata.addr+roOff[sym];
+    const d=(target-(text.addr+at+4))|0;
+    text.b[at]=d&255;text.b[at+1]=(d>>8)&255;text.b[at+2]=(d>>16)&255;text.b[at+3]=(d>>24)&255;}
+  const out=new Uint8Array(total),dv=new DataView(out.buffer);
+  out.set([0x7f,0x45,0x4c,0x46,2,1,1,0],0);
+  dv.setUint16(16,spec.pie?3:2,true);dv.setUint16(18,62,true);dv.setUint32(20,1,true);
+  dv.setBigUint64(24,BigInt(text.addr+spec.labels[spec.entry]),true);
+  dv.setBigUint64(32,64n,true);dv.setBigUint64(40,BigInt(shoff),true);dv.setUint32(48,0,true);
+  dv.setUint16(52,64,true);dv.setUint16(54,56,true);dv.setUint16(56,phnum,true);
+  dv.setUint16(58,64,true);dv.setUint16(60,secs.length,true);dv.setUint16(62,IDX[".shstrtab"],true);
+  const groups=[0,1,2,3].map(g=>{const gs=secs.filter(s=>s.group===g);
+    return {off:gs[0].off,addr:gs[0].addr,end:gs[gs.length-1].off+gs[gs.length-1].b.length,
+      mem:gs[gs.length-1].off+gs[gs.length-1].size,flags:g===1?5:g===3?6:4};});
+  const ph=[[PT.PHDR,4,64,base+64,64+phnum*56,phnum*56,8],
+            [PT.INTERP,4,interp.off,interp.addr,interp.size,interp.size,1],
+            [PT.LOAD,groups[0].flags,0,base,groups[0].end,groups[0].end,0x1000],
+            [PT.LOAD,groups[1].flags,groups[1].off,groups[1].addr,groups[1].end-groups[1].off,groups[1].end-groups[1].off,0x1000],
+            [PT.LOAD,groups[2].flags,groups[2].off,groups[2].addr,groups[2].end-groups[2].off,groups[2].end-groups[2].off,0x1000],
+            [PT.LOAD,groups[3].flags,groups[3].off,groups[3].addr,groups[3].end-groups[3].off,groups[3].mem-groups[3].off,0x1000],
+            [PT.DYNAMIC,6,dynamic.off,dynamic.addr,dynamic.size,dynamic.size,8],
+            [PT.GNU_STACK,6,0,0,0,0,16],
+            [PT.GNU_RELRO,4,dynamic.off,dynamic.addr,got.off+got.size-dynamic.off,got.off+got.size-dynamic.off,1]];
+  ph.forEach((p,i)=>{const o=64+i*56;
+    dv.setUint32(o,p[0],true);dv.setUint32(o+4,p[1],true);dv.setBigUint64(o+8,BigInt(p[2]),true);
+    dv.setBigUint64(o+16,BigInt(p[3]),true);dv.setBigUint64(o+24,BigInt(p[3]),true);
+    dv.setBigUint64(o+32,BigInt(p[4]),true);dv.setBigUint64(o+40,BigInt(p[5]),true);dv.setBigUint64(o+48,BigInt(p[6]),true);});
+  for(const s of secs)if(s.type!==SHT.NOBITS&&s.b.length)out.set(Uint8Array.from(s.b),s.off);
+  secs.forEach((s,i)=>{const o=shoff+i*64;
+    dv.setUint32(o,s.name?(nameAt[s.name]||0):0,true);dv.setUint32(o+4,s.type,true);
+    dv.setBigUint64(o+8,BigInt(s.flags),true);dv.setBigUint64(o+16,BigInt(s.addr),true);
+    dv.setBigUint64(o+24,BigInt(s.off),true);dv.setBigUint64(o+32,BigInt(s.size),true);
+    dv.setUint32(o+40,s.link,true);dv.setUint32(o+44,s.info,true);
+    dv.setBigUint64(o+48,BigInt(s.align),true);dv.setBigUint64(o+56,BigInt(s.entsize),true);});
+  return out;
+}
+/* ============================ ELF PARSER ============================ */
+const MACH={0:"None",3:"i386",8:"MIPS",20:"PowerPC",21:"PowerPC64",40:"ARM",42:"SuperH",50:"IA-64",62:"x86-64",183:"AArch64",243:"RISC-V"};
+const ET={0:"ET_NONE",1:"ET_REL",2:"ET_EXEC",3:"ET_DYN",4:"ET_CORE"};
+const STT=["NOTYPE","OBJECT","FUNC","SECTION","FILE","COMMON","TLS"];
+const STB=["LOCAL","GLOBAL","WEAK"];
+const SYM_CAP=120000,REL_CAP=200000,FUNC_CAP=40000,STR_CAP=60000;
+function parseElf(buf){
+  const b=new Uint8Array(buf),dv=new DataView(b.buffer);
+  if(b.length<52||b[0]!==0x7f||b[1]!==0x45||b[2]!==0x4c||b[3]!==0x46)throw new Error("not an ELF file (bad magic)");
+  const is64=b[4]===2,le=b[5]===1;
+  if(b[4]!==1&&b[4]!==2)throw new Error("unknown ELF class "+b[4]);
+  const u16=o=>dv.getUint16(o,le),u32=o=>dv.getUint32(o,le),u64=o=>Number(dv.getBigUint64(o,le));
+  const R=is64?u64:u32,RW=is64?8:4;
+  const h={is64,le,osabi:b[7],type:u16(16),machine:u16(18),version:u32(20),
+    entry:is64?u64(24):u32(24),phoff:is64?u64(32):u32(28),shoff:is64?u64(40):u32(32),
+    flags:u32(is64?48:36),ehsize:u16(is64?52:40),phentsize:u16(is64?54:42),phnum:u16(is64?56:44),
+    shentsize:u16(is64?58:46),shnum:u16(is64?60:48),shstrndx:u16(is64?62:50)};
+  const sections=[];
+  for(let i=0;i<h.shnum;i++){const o=h.shoff+i*h.shentsize;if(o+h.shentsize>b.length)break;
+    sections.push({idx:i,nameOff:u32(o),type:u32(o+4),flags:is64?u64(o+8):u32(o+8),addr:R(o+(is64?16:12)),
+      off:R(o+(is64?24:16)),size:R(o+(is64?32:20)),link:u32(o+(is64?40:24)),info:u32(o+(is64?44:28)),
+      align:R(o+(is64?48:32)),entsize:R(o+(is64?56:36)),name:""});}
+  const strAt=(sec,off)=>{if(!sec||sec.type===SHT.NOBITS)return "";let e=sec.off+off;if(e>=b.length||e<0)return "";
+    let s="";while(e<b.length&&b[e]&&s.length<512){s+=String.fromCharCode(b[e]);e++;}return s;};
+  const shstr=sections[h.shstrndx];
+  if(shstr)for(const s of sections)s.name=strAt(shstr,s.nameOff);
+  const phdrs=[];
+  for(let i=0;i<h.phnum;i++){const o=h.phoff+i*h.phentsize;if(o+h.phentsize>b.length)break;
+    const p=is64?{type:u32(o),flags:u32(o+4),off:u64(o+8),vaddr:u64(o+16),paddr:u64(o+24),filesz:u64(o+32),memsz:u64(o+40),align:u64(o+48)}
+      :{type:u32(o),off:u32(o+4),vaddr:u32(o+8),paddr:u32(o+12),filesz:u32(o+16),memsz:u32(o+20),flags:u32(o+24),align:u32(o+28)};
+    p.idx=i;phdrs.push(p);}
+  let symTrunc=false;
+  const readSyms=sec=>{const out=[];if(!sec)return out;const str=sections[sec.link];
+    const es=sec.entsize||(is64?24:16),total=Math.floor(sec.size/es),n=Math.min(total,SYM_CAP);
+    if(total>n)symTrunc=true;
+    for(let i=0;i<n;i++){const o=sec.off+i*es;if(o+es>b.length)break;
+      const s=is64?{nameOff:u32(o),info:b[o+4],other:b[o+5],shndx:u16(o+6),value:u64(o+8),size:u64(o+16)}
+        :{nameOff:u32(o),value:u32(o+4),size:u32(o+8),info:b[o+12],other:b[o+13],shndx:u16(o+14)};
+      s.name=strAt(str,s.nameOff);s.type=s.info&15;s.bind=s.info>>4;s.vis=s.other&3;s.idx=i;s.table=sec.name;out.push(s);}
+    return out;};
+  const symtabSec=sections.find(s=>s.type===SHT.SYMTAB),dynsymSec=sections.find(s=>s.type===SHT.DYNSYM);
+  const symbols=readSyms(symtabSec),dynsymbols=readSyms(dynsymSec);
+  const relocs=[];let relTrunc=false;
+  for(const s of sections){if(s.type!==SHT.RELA&&s.type!==SHT.REL)continue;
+    const es=s.entsize||(is64?(s.type===SHT.RELA?24:16):(s.type===SHT.RELA?12:8));
+    const st=sections[s.link],syms=st===dynsymSec?dynsymbols:symbols;
+    const total=Math.floor(s.size/es),n=Math.min(total,REL_CAP);
+    if(total>n)relTrunc=true;
+    for(let i=0;i<n;i++){const o=s.off+i*es;if(o+es>b.length)break;
+      const off=R(o),info=R(o+RW);
+      const si=is64?Math.floor(info/4294967296):(info>>>8),ty=is64?(info%4294967296):(info&255);
+      const add=s.type===SHT.RELA?(is64?Number(dv.getBigInt64(o+16,le)):dv.getInt32(o+8,le)):0;
+      relocs.push({off,type:ty,sym:syms[si]?syms[si].name:"",addend:add,sec:s.name});}}
+  const dynamic=[];const dsec=sections.find(s=>s.type===SHT.DYNAMIC);
+  if(dsec){const es=is64?16:8;for(let i=0;i<Math.min(dsec.size/es,256);i++){const o=dsec.off+i*es;
+    if(o+es>b.length)break;const tag=R(o),val=R(o+RW);dynamic.push({tag,val});if(tag===0)break;}}
+  const isec=sections.find(s=>s.name===".interp");
+  return {bytes:b,dv,h,sections,phdrs,symbols,dynsymbols,relocs,dynamic,interp:isec?strAt(isec,0):"",
+    is64,le,symTrunc,relTrunc,machineName:MACH[h.machine]||("machine "+h.machine),typeName:ET[h.type]||"ET_?",size:b.length};
+}
+function secAtOff(e,off){for(const s of e.sections){if(s.type===SHT.NOBITS||!s.size)continue;
+  if(off>=s.off&&off<s.off+s.size)return s;}return null;}
+function secAtAddr(e,a){for(const s of e.sections){if(!(s.flags&SHF.ALLOC)||!s.size||!s.addr)continue;
+  if(a>=s.addr&&a<s.addr+s.size)return s;}return null;}
+function offOfAddr(e,a){const s=secAtAddr(e,a);if(!s||s.type===SHT.NOBITS)return -1;return s.off+(a-s.addr);}
+function readCStr(e,a,max){const o=offOfAddr(e,a);if(o<0)return null;let s="";
+  for(let i=o;i<Math.min(e.bytes.length,o+(max||160));i++){const c=e.bytes[i];if(!c)break;if(c<9||c>126)return null;s+=String.fromCharCode(c);}
+  return s.length?s:null;}
+/* ============================ x86 DECODER ============================ */
+const R64=["rax","rcx","rdx","rbx","rsp","rbp","rsi","rdi","r8","r9","r10","r11","r12","r13","r14","r15"];
+const R32=["eax","ecx","edx","ebx","esp","ebp","esi","edi","r8d","r9d","r10d","r11d","r12d","r13d","r14d","r15d"];
+const R16=["ax","cx","dx","bx","sp","bp","si","di","r8w","r9w","r10w","r11w","r12w","r13w","r14w","r15w"];
+const R8X=["al","cl","dl","bl","spl","bpl","sil","dil","r8b","r9b","r10b","r11b","r12b","r13b","r14b","r15b"];
+const R8N=["al","cl","dl","bl","ah","ch","dh","bh"];
+const CANON={};R64.forEach((n,i)=>{CANON[n]=n;CANON[R32[i]]=n;CANON[R16[i]]=n;CANON[R8X[i]]=n;});
+R8N.forEach((n,i)=>CANON[n]=R64[i]);
+const ARGREGS=["rdi","rsi","rdx","rcx","r8","r9"];
+const CC=["o","no","b","ae","e","ne","be","a","s","ns","p","np","l","ge","le","g"];
+const CCINV=[1,0,3,2,5,4,7,6,9,8,11,10,13,12,15,14];
+const GRP1=["add","or","adc","sbb","and","sub","xor","cmp"];
+const GRP2=["rol","ror","rcl","rcr","shl","shr","sal","sar"];
+const GRP3=["test","test","not","neg","mul","imul","div","idiv"];
+const GRP5=["inc","dec","call","call far","jmp","jmp far","push"];
+const PTR={8:"byte",16:"word",32:"dword",64:"qword",128:"xmmword"};
+function regName(i,bits,rex){if(bits===64)return R64[i];if(bits===32)return R32[i];if(bits===16)return R16[i];
+  return (rex||i>=8)?R8X[i]:R8N[i];}
+function regOp(name,bits){return {t:"reg",name,canon:CANON[name]||name,bits};}
+function decode(bytes,pos,addr,mode){
+  const start=pos,end=bytes.length;
+  let rex=0,op16=false,ad16=false,rep=0,rexSeen=false;
+  for(let k=0;k<12&&pos<end;k++){const c=bytes[pos];
+    if(c===0x66){op16=true;pos++;}else if(c===0x67){ad16=true;pos++;}
+    else if(c===0xf2){rep=2;pos++;}else if(c===0xf3){rep=3;pos++;}
+    else if(c===0x2e||c===0x36||c===0x3e||c===0x26||c===0x64||c===0x65){pos++;}
+    else if(mode===64&&c>=0x40&&c<=0x4f){rex=c;rexSeen=true;pos++;}
+    else break;}
+  const os=(rex&8)?64:(op16?16:32);
+  const bad=mn=>({addr,size:Math.max(1,pos-start),mn:mn||"(bad)",ops:[],cls:"bad",flow:"next",raw:bytes.slice(start,Math.max(pos,start+1))});
+  if(pos>=end)return bad();
+  const i8=()=>{const v=bytes[pos++];return v>127?v-256:v;};
+  const u8=()=>bytes[pos++];
+  const i32=()=>{const v=bytes[pos]|(bytes[pos+1]<<8)|(bytes[pos+2]<<16)|(bytes[pos+3]<<24);pos+=4;return v;};
+  const u32=()=>i32()>>>0;
+  const immN=n=>{if(n===64){const lo=u32(),hi=u32();return hi*4294967296+lo;}
+    if(n===32)return i32();
+    if(n===16){const v=bytes[pos]|(bytes[pos+1]<<8);pos+=2;return v>32767?v-65536:v;}return i8();};
+  function modrm(memBits){
+    const m=bytes[pos++],mod=m>>6,regf=(m>>3)&7,rm=m&7,reg=regf+((rex&4)?8:0);
+    if(mod===3){const ri=rm+((rex&1)?8:0);return {mod,reg,rmIdx:ri,op:regOp(regName(ri,memBits||os,rexSeen||mode===64),memBits||os)};}
+    let base=null,index=null,scale=1,disp=0,rip=false,abs=false;
+    if(rm===4){const sib=bytes[pos++];scale=1<<(sib>>6);const ix=(sib>>3)&7,bs=sib&7;
+      if(!(ix===4&&!(rex&2)))index=R64[ix+((rex&2)?8:0)];
+      if(mod===0&&bs===5){disp=i32();base=null;}else base=R64[bs+((rex&1)?8:0)];
+    }else if(mod===0&&rm===5){disp=i32();if(mode===64)rip=true;else abs=true;}
+    else base=R64[rm+((rex&1)?8:0)];
+    if(mod===1)disp=i8();else if(mod===2)disp=i32();
+    const bits=memBits||os;
+    return {mod,reg,rmIdx:-1,mem:{base,index,scale,disp,rip,abs,bits,ptr:PTR[bits]||""},op:null};
+  }
+  const op=bytes[pos++];
+  let mn="",ops=[],cls="move",flow="next",target=null,ripOp=null;
+  const immOp=v=>({t:"imm",v});
+  const rel=n=>{const d=n===8?i8():i32();target=addr+(pos-start)+d;return {t:"addr",v:target};};
+  const rmOp=m=>m.op?m.op:Object.assign({t:"mem"},m.mem);
+  const setRM=m=>{const o=rmOp(m);if(o.t==="mem"&&o.rip)ripOp=o;return o;};
+  const R=(bits,i)=>regOp(regName(i,bits,rexSeen||mode===64),bits);
+  if(op<0x40&&(op&7)<6){
+    const g=GRP1[op>>3],low=op&7;cls=(g==="cmp"||g==="and"||g==="or"||g==="xor")?"logic":"arith";mn=g;
+    if(low===0){const m=modrm(8);ops=[setRM(m),R(8,m.reg)];}
+    else if(low===1){const m=modrm();ops=[setRM(m),R(os,m.reg)];}
+    else if(low===2){const m=modrm(8);ops=[R(8,m.reg),setRM(m)];}
+    else if(low===3){const m=modrm();ops=[R(os,m.reg),setRM(m)];}
+    else if(low===4){ops=[regOp("al",8),immOp(i8())];}
+    else{ops=[regOp(os===64?"rax":os===16?"ax":"eax",os),immOp(immN(os===16?16:32))];}
+  }else switch(op){
+    case 0x50:case 0x51:case 0x52:case 0x53:case 0x54:case 0x55:case 0x56:case 0x57:
+      mn="push";cls="stack";ops=[regOp(R64[(op-0x50)+((rex&1)?8:0)],mode===64?64:32)];break;
+    case 0x58:case 0x59:case 0x5a:case 0x5b:case 0x5c:case 0x5d:case 0x5e:case 0x5f:
+      mn="pop";cls="stack";ops=[regOp(R64[(op-0x58)+((rex&1)?8:0)],mode===64?64:32)];break;
+    case 0x63:{const m=modrm(32);mn=mode===64?"movsxd":"arpl";ops=[R(mode===64?64:16,m.reg),setRM(m)];break;}
+    case 0x68:mn="push";cls="stack";ops=[immOp(i32())];break;
+    case 0x6a:mn="push";cls="stack";ops=[immOp(i8())];break;
+    case 0x80:case 0x81:case 0x83:{const m=modrm(op===0x80?8:undefined);mn=GRP1[m.reg&7];
+      cls=mn==="cmp"?"logic":"arith";ops=[setRM(m),immOp(op===0x81?immN(os===16?16:32):i8())];break;}
+    case 0x84:{const m=modrm(8);mn="test";cls="logic";ops=[setRM(m),R(8,m.reg)];break;}
+    case 0x85:{const m=modrm();mn="test";cls="logic";ops=[setRM(m),R(os,m.reg)];break;}
+    case 0x86:{const m=modrm(8);mn="xchg";ops=[setRM(m),R(8,m.reg)];break;}
+    case 0x87:{const m=modrm();mn="xchg";ops=[setRM(m),R(os,m.reg)];break;}
+    case 0x88:{const m=modrm(8);mn="mov";ops=[setRM(m),R(8,m.reg)];break;}
+    case 0x89:{const m=modrm();mn="mov";ops=[setRM(m),R(os,m.reg)];break;}
+    case 0x8a:{const m=modrm(8);mn="mov";ops=[R(8,m.reg),setRM(m)];break;}
+    case 0x8b:{const m=modrm();mn="mov";ops=[R(os,m.reg),setRM(m)];break;}
+    case 0x8d:{const m=modrm();mn="lea";ops=[R(os,m.reg),setRM(m)];if(ops[1].t==="mem")ops[1].ptr="";break;}
+    case 0x8f:{const m=modrm();mn="pop";cls="stack";ops=[setRM(m)];break;}
+    case 0x90:mn=(rep===3)?"pause":(rexSeen&&(rex&1))?"xchg":"nop";cls="nop";
+      ops=mn==="xchg"?[R(os,0),regOp(R64[(rex&1)?8:0],os)]:[];break;
+    case 0x98:mn=os===64?"cdqe":"cwde";cls="nop";break;
+    case 0x99:mn=os===64?"cqo":"cdq";cls="nop";break;
+    case 0x9c:mn="pushf";cls="stack";break;
+    case 0x9d:mn="popf";cls="stack";break;
+    case 0xa8:mn="test";cls="logic";ops=[regOp("al",8),immOp(i8())];break;
+    case 0xa9:mn="test";cls="logic";ops=[regOp(os===64?"rax":"eax",os),immOp(immN(os===16?16:32))];break;
+    case 0xb0:case 0xb1:case 0xb2:case 0xb3:case 0xb4:case 0xb5:case 0xb6:case 0xb7:
+      mn="mov";ops=[R(8,(op-0xb0)+((rex&1)?8:0)),immOp(u8())];break;
+    case 0xb8:case 0xb9:case 0xba:case 0xbb:case 0xbc:case 0xbd:case 0xbe:case 0xbf:
+      mn="mov";ops=[R(os,(op-0xb8)+((rex&1)?8:0)),immOp(immN(os===64?64:os===16?16:32))];break;
+    case 0xc1:{const m=modrm();mn=GRP2[m.reg&7];cls="arith";ops=[setRM(m),immOp(u8())];break;}
+    case 0xd1:{const m=modrm();mn=GRP2[m.reg&7];cls="arith";ops=[setRM(m),immOp(1)];break;}
+    case 0xd3:{const m=modrm();mn=GRP2[m.reg&7];cls="arith";ops=[setRM(m),regOp("cl",8)];break;}
+    case 0xc2:mn="ret";cls="ret";flow="ret";ops=[immOp(bytes[pos]|(bytes[pos+1]<<8))];pos+=2;break;
+    case 0xc3:mn="ret";cls="ret";flow="ret";break;
+    case 0xc6:{const m=modrm(8);mn="mov";ops=[setRM(m),immOp(u8())];break;}
+    case 0xc7:{const m=modrm();mn="mov";ops=[setRM(m),immOp(immN(os===16?16:32))];break;}
+    case 0xc9:mn="leave";cls="stack";break;
+    case 0xcc:mn="int3";cls="io";break;
+    case 0xcd:mn="int";cls="io";ops=[immOp(u8())];break;
+    case 0xe8:mn="call";cls="call";flow="call";ops=[rel(32)];break;
+    case 0xe9:mn="jmp";cls="flow";flow="jmp";ops=[rel(32)];break;
+    case 0xeb:mn="jmp";cls="flow";flow="jmp";ops=[rel(8)];break;
+    case 0xf4:mn="hlt";cls="io";flow="ret";break;
+    case 0xf5:mn="cmc";cls="logic";break;
+    case 0xf8:mn="clc";cls="logic";break;
+    case 0xf9:mn="stc";cls="logic";break;
+    case 0xfc:mn="cld";cls="nop";break;
+    case 0xfd:mn="std";cls="nop";break;
+    case 0xf6:case 0xf7:{const m=modrm(op===0xf6?8:undefined);const g=m.reg&7;mn=GRP3[g];cls=g<2?"logic":"arith";
+      ops=[setRM(m)];if(g<2)ops.push(immOp(op===0xf6?u8():immN(os===16?16:32)));break;}
+    case 0xfe:{const m=modrm(8);mn=GRP5[m.reg&7]||"(bad)";cls="arith";ops=[setRM(m)];break;}
+    case 0xff:{const m=modrm();const g=m.reg&7;mn=GRP5[g]||"(bad)";ops=[setRM(m)];
+      cls=g===2?"call":(g===4||g===5)?"flow":g===6?"stack":"arith";
+      flow=g===2?"call":(g===4||g===5)?"jmp":"next";break;}
+    case 0xc4:case 0xc5:case 0x62:{
+      let map=1,vlen=128;
+      if(op===0xc5){const b1=bytes[pos++];vlen=(b1&4)?256:128;map=1;}
+      else if(op===0xc4){const b1=bytes[pos++],b2=bytes[pos++];map=b1&31;vlen=(b2&4)?256:128;}
+      else{const b1=bytes[pos++],b2=bytes[pos++],b3=bytes[pos++];map=b1&3;vlen=(b3&0x60)?512:(b3&4)?256:128;}
+      const o2=bytes[pos++];
+      cls="sse";mn="v"+(map===2?"38":map===3?"3a":"")+hx(o2,2);
+      const VN={0x10:"vmovups",0x11:"vmovups",0x28:"vmovaps",0x29:"vmovaps",0x6f:"vmovdqa",0x7f:"vmovdqa",
+        0x57:"vxorps",0x54:"vandps",0x55:"vandnps",0x56:"vorps",0x58:"vaddps",0x59:"vmulps",0x5c:"vsubps",
+        0x5e:"vdivps",0xef:"vpxor",0x76:"vpcmpeqd",0x6e:"vmovd",0x7e:"vmovd",0xd6:"vmovq",0x70:"vpshufd",
+        0xc6:"vshufps",0xc2:"vcmpps",0x2e:"vucomiss",0x2f:"vcomiss",0x51:"vsqrtps",0x5b:"vcvtps2dq"};
+      if(VN[o2])mn=VN[o2];
+      if(map===1&&o2===0x77){mn=vlen===128?"vzeroupper":"vzeroall";ops=[];break;}
+      const m=modrm(vlen),xo={t:"reg",name:(vlen===256?"ymm":"xmm")+m.reg,canon:"xmm"+m.reg,bits:vlen};
+      ops=[xo,setRM(m)];
+      if(map===3||(map===1&&[0x70,0xc2,0xc4,0xc5,0xc6,0x71,0x72,0x73].indexOf(o2)>=0))ops.push(immOp(u8()));
+      break;}
+    case 0x0f:{
+      const o2=bytes[pos++];
+      if(o2===0x38||o2===0x3a){const o3=bytes[pos++],m=modrm(128);cls="sse";
+        const N38={0x00:"pshufb",0x17:"ptest",0x1c:"pabsb",0x1d:"pabsw",0x1e:"pabsd",0x29:"pcmpeqq",0x37:"pcmpgtq",0x40:"pmulld",0xdb:"aesimc",0xdc:"aesenc",0xdd:"aesenclast",0xde:"aesdec",0xdf:"aesdeclast",0xf0:"movbe",0xf1:"movbe"};
+        const N3A={0x0f:"palignr",0x0e:"pblendw",0x16:"pextrd",0x22:"pinsrd",0x44:"pclmulqdq",0xdf:"aeskeygenassist",0x18:"insertps",0x14:"pextrb"};
+        mn=(o2===0x38?(N38[o3]||"sse38_"+hx(o3,2)):(N3A[o3]||"sse3a_"+hx(o3,2)));
+        ops=[{t:"reg",name:"xmm"+m.reg,canon:"xmm"+m.reg,bits:128},setRM(m)];
+        if(o2===0x3a)ops.push(immOp(u8()));
+        break;}
+      if(o2>=0x80&&o2<=0x8f){mn="j"+CC[o2-0x80];cls="flow";flow="cond";ops=[rel(32)];}
+      else if(o2>=0x90&&o2<=0x9f){const m=modrm(8);mn="set"+CC[o2-0x90];cls="logic";ops=[setRM(m)];}
+      else if(o2>=0x40&&o2<=0x4f){const m=modrm();mn="cmov"+CC[o2-0x40];ops=[R(os,m.reg),setRM(m)];}
+      else switch(o2){
+        case 0x05:mn="syscall";cls="io";break;
+        case 0x0b:mn="ud2";cls="bad";flow="ret";break;
+        case 0x1e:{const m=modrm();mn=(rep===3&&m.mod===3&&m.rmIdx===2)?"endbr64":"nop";cls="nop";ops=mn==="nop"?[setRM(m)]:[];break;}
+        case 0x1f:{const m=modrm();mn="nop";cls="nop";ops=[setRM(m)];break;}
+        case 0x31:mn="rdtsc";cls="io";break;
+        case 0xa2:mn="cpuid";cls="io";break;
+        case 0xaf:{const m=modrm();mn="imul";cls="arith";ops=[R(os,m.reg),setRM(m)];break;}
+        case 0xb6:{const m=modrm(8);mn="movzx";ops=[R(os,m.reg),setRM(m)];break;}
+        case 0xb7:{const m=modrm(16);mn="movzx";ops=[R(os,m.reg),setRM(m)];break;}
+        case 0xbe:{const m=modrm(8);mn="movsx";ops=[R(os,m.reg),setRM(m)];break;}
+        case 0xbf:{const m=modrm(16);mn="movsx";ops=[R(os,m.reg),setRM(m)];break;}
+        case 0xc1:{const m=modrm();mn="xadd";ops=[setRM(m),R(os,m.reg)];break;}
+        case 0xc8:case 0xc9:case 0xca:case 0xcb:case 0xcc:case 0xcd:case 0xce:case 0xcf:
+          mn="bswap";ops=[R(os,(o2-0xc8)+((rex&1)?8:0))];break;
+        case 0x10:case 0x11:case 0x28:case 0x29:{const m=modrm(128);
+          mn=o2<0x20?(rep===3?"movss":rep===2?"movsd":op16?"movupd":"movups"):(op16?"movapd":"movaps");
+          cls="sse";const xo={t:"reg",name:"xmm"+m.reg,canon:"xmm"+m.reg,bits:128};
+          ops=(o2===0x11||o2===0x29)?[setRM(m),xo]:[xo,setRM(m)];break;}
+        case 0x57:{const m=modrm(128);mn=op16?"pxor":"xorps";cls="sse";
+          ops=[{t:"reg",name:"xmm"+m.reg,canon:"xmm"+m.reg,bits:128},setRM(m)];break;}
+        case 0x6f:case 0x7f:{const m=modrm(128);mn=rep===3?"movdqu":op16?"movdqa":"movq";cls="sse";
+          const xo={t:"reg",name:"xmm"+m.reg,canon:"xmm"+m.reg,bits:128};
+          ops=o2===0x6f?[xo,setRM(m)]:[setRM(m),xo];break;}
+        case 0x2e:case 0x2f:{const m=modrm(128);mn=(o2===0x2e?"ucomis":"comis")+(op16?"d":"s");cls="sse";
+          ops=[{t:"reg",name:"xmm"+m.reg,canon:"xmm"+m.reg,bits:128},setRM(m)];break;}
+        default:mn=".byte";cls="bad";ops=[immOp(op),immOp(o2)];pos=start+1;break;
+      }
+      break;}
+    default:
+      if(op>=0x70&&op<=0x7f){mn="j"+CC[op-0x70];cls="flow";flow="cond";ops=[rel(8)];}
+      else if(op===0xa4||op===0xa5||op===0xaa||op===0xab||op===0xae||op===0xaf||op===0xa6||op===0xa7){
+        const names={0xa4:"movsb",0xa5:"movsd",0xaa:"stosb",0xab:"stosd",0xae:"cmpsb",0xaf:"scasd",0xa6:"cmpsb",0xa7:"scasd"};
+        mn=(rep===3?"rep ":rep===2?"repne ":"")+names[op];cls="io";ops=[];
+      }else{mn=".byte";cls="bad";ops=[immOp(op)];pos=start+1;}
+  }
+  if(pos>end)pos=end;
+  const size=Math.max(1,pos-start);
+  const ins={addr,size,mn,ops,cls,flow,target,raw:bytes.slice(start,start+size)};
+  if(ripOp){ins.ripTarget=addr+size+ripOp.disp;ripOp.target=ins.ripTarget;}
+  return ins;
+}
+function opText(o){
+  if(!o)return "";
+  if(o.t==="reg")return o.name;
+  if(o.t==="imm")return imm(o.v);
+  if(o.t==="addr")return addr(o.v);
+  if(o.t==="mem"){let s="";
+    if(o.rip)s="rip"+(o.disp>=0?" + ":" - ")+imm(Math.abs(o.disp));
+    else if(o.abs)s=imm(o.disp>>>0);
+    else{const p=[];if(o.base)p.push(o.base);
+      if(o.index)p.push(o.index+(o.scale>1?"*"+o.scale:""));
+      if(o.disp||!p.length)p.push((o.disp<0&&p.length?"- ":(p.length?"+ ":""))+imm(Math.abs(o.disp)));
+      s=p.join(" ");}
+    return (o.ptr?o.ptr+" ptr ":"")+"["+s+"]";}
+  return "?";
+}
+/* ============================ INDEX / RECON ============================ */
+const LIBC={
+  puts:{r:"int",n:1},printf:{r:"int",n:2,v:true},fprintf:{r:"int",n:3,v:true},
+  sprintf:{r:"int",n:3,v:true},snprintf:{r:"int",n:4,v:true},putchar:{r:"int",n:1},
+  malloc:{r:"void*",n:1},calloc:{r:"void*",n:2},realloc:{r:"void*",n:2},free:{r:"void",n:1},
+  strlen:{r:"size_t",n:1},strcmp:{r:"int",n:2},strncmp:{r:"int",n:3},strcpy:{r:"char*",n:2},
+  strncpy:{r:"char*",n:3},strcat:{r:"char*",n:2},strstr:{r:"char*",n:2},strdup:{r:"char*",n:1},
+  atoi:{r:"int",n:1},atol:{r:"long",n:1},strtol:{r:"long",n:3},
+  memcpy:{r:"void*",n:3},memmove:{r:"void*",n:3},memset:{r:"void*",n:3},memcmp:{r:"int",n:3},
+  exit:{r:"void",n:1},abort:{r:"void",n:0},fopen:{r:"FILE*",n:2},fclose:{r:"int",n:1},
+  fread:{r:"size_t",n:4},fwrite:{r:"size_t",n:4},fgets:{r:"char*",n:3},
+  open:{r:"int",n:2},read:{r:"ssize_t",n:3},write:{r:"ssize_t",n:3},close:{r:"int",n:1},
+  sleep:{r:"unsigned",n:1},time:{r:"time_t",n:1},rand:{r:"int",n:0},srand:{r:"void",n:1},
+  getenv:{r:"char*",n:1},__libc_start_main:{r:"int",n:3},__stack_chk_fail:{r:"void",n:0},
+  __isoc99_scanf:{r:"int",n:2,v:true},scanf:{r:"int",n:2,v:true},perror:{r:"void",n:1},abs:{r:"int",n:1}
+};
+const SYSN={0:"read",1:"write",2:"open",3:"close",9:"mmap",11:"munmap",12:"brk",60:"exit",231:"exit_group",59:"execve"};
+function shannon(h,n){if(!n)return 0;let e=0;for(let i=0;i<256;i++){if(!h[i])continue;const p=h[i]/n;e-=p*Math.log2(p);}return e;}
+function histOf(b,from,to,h){for(let i=from;i<to;i++)h[b[i]]++;}
+
+async function buildIndex(e,token,prog){
+  const t0=performance.now();
+  const a={regions:[],funcs:[],funcMap:new Map(),plt:new Map(),gotMap:new Map(),symMap:new Map(),
+    imports:[],entropy:0,entropySampled:false,secEntropy:new Map(),strings:[],strMap:new Map(),
+    strScannedMin:4,strTrunc:false,reconPartial:false,reconInsns:0,execBytes:0,funcTrunc:false,ms:0};
+  const b=e.bytes,N=b.length;
+  /* entropy — exact for small files, evenly sampled windows for large ones */
+  const hist=new Uint32Array(256);
+  if(N<=8*1024*1024){
+    let i=0;const CH=1<<20;
+    while(i<N){const to=Math.min(i+CH,N);histOf(b,i,to,hist);i=to;
+      prog("entropy",0.05+0.25*(i/N),bytesFmt(i)+" / "+bytesFmt(N));ck(token);await YIELD();}
+    a.entropy=shannon(hist,N);
+  }else{
+    a.entropySampled=true;
+    const W=64,win=65536,span=Math.max(1,Math.floor((N-win)/(W-1)));
+    let total=0;
+    for(let k=0;k<W;k++){const off=Math.min(k*span,N-win);histOf(b,off,off+win,hist);total+=win;
+      if(k%8===7){prog("entropy (sampled)",0.05+0.25*(k/W),(k+1)+" / "+W+" windows");ck(token);await YIELD();}}
+    a.entropy=shannon(hist,total);
+  }
+  /* per-section entropy, sampled for big sections */
+  for(const s of e.sections){
+    if(s.type===SHT.NOBITS||!s.size||s.size<8)continue;
+    const n=Math.min(s.size,N-s.off);if(n<=0)continue;
+    const h=new Uint32Array(256);
+    if(n<=131072)histOf(b,s.off,s.off+n,h);
+    else{const W=16,win=8192,span=Math.floor((n-win)/(W-1));let tot=0;
+      for(let k=0;k<W;k++){const off=s.off+k*span;histOf(b,off,off+win,h);tot+=win;}
+      a.secEntropy.set(s.idx,shannon(h,tot));continue;}
+    a.secEntropy.set(s.idx,shannon(h,n));
+  }
+  prog("symbols",0.34,(e.symbols.length+e.dynsymbols.length)+" entries");ck(token);await YIELD();
+  for(const s of e.symbols)if(s.name&&s.value&&!a.symMap.has(s.value))a.symMap.set(s.value,s.name);
+  for(const s of e.dynsymbols)if(s.name&&s.value&&!a.symMap.has(s.value))a.symMap.set(s.value,s.name);
+  for(const r of e.relocs)if(r.sym)a.gotMap.set(r.off,r.sym);
+  for(const d of e.dynsymbols)if(d.name&&d.shndx===0)a.imports.push(d.name);
+  for(const s of e.sections){if(!/^\.plt/.test(s.name)||!s.size)continue;
+    const n=Math.floor(s.size/16);
+    for(let i=0;i<n;i++){const o=s.off+i*16,ad=s.addr+i*16,lim=Math.min(o+16,N-6);
+      for(let p=o;p<lim;p++){if(b[p]===0xff&&b[p+1]===0x25){
+        const d=e.dv.getInt32(p+2,e.le),tgt=ad+(p-o)+6+d,nm=a.gotMap.get(tgt);
+        if(nm){a.plt.set(ad,nm);break;}}}}}
+  /* executable regions */
+  for(const s of e.sections)if((s.flags&SHF.EXEC)&&s.type!==SHT.NOBITS&&s.size)
+    a.regions.push({off:s.off,addr:s.addr,size:Math.min(s.size,N-s.off),name:s.name||("sec"+s.idx),idx:s.idx});
+  if(!a.regions.length)for(const p of e.phdrs)if(p.type===PT.LOAD&&(p.flags&1)&&p.filesz)
+    a.regions.push({off:p.off,addr:p.vaddr,size:Math.min(p.filesz,N-p.off),name:"seg"+p.idx,idx:-1});
+  a.execBytes=a.regions.reduce((n,r)=>n+r.size,0);
+  /* bounded recon: discover call targets without materialising every instruction */
+  const mode=e.is64?64:32,x86=e.h.machine===62||e.h.machine===3;
+  const calls=new Set();
+  if(x86){
+    const BUDGET=300000;let done=0;
+    for(const r of a.regions){
+      let p=r.off,ad=r.addr;const stop=r.off+r.size;
+      while(p<stop&&done<BUDGET){
+        const chunkEnd=Math.min(p+65536,stop);
+        while(p<chunkEnd&&done<BUDGET){
+          const ins=decode(b,p,ad,mode);
+          if(ins.flow==="call"&&ins.target!==null&&ins.target!==undefined&&calls.size<60000)calls.add(ins.target);
+          p+=ins.size;ad+=ins.size;done++;}
+        prog("recon sweep",0.36+0.34*Math.min(1,done/BUDGET),done.toLocaleString()+" instructions");
+        ck(token);await YIELD();}
+      if(done>=BUDGET){a.reconPartial=true;break;}}
+    a.reconInsns=done;
+  }
+  /* functions */
+  const fmap=new Map();
+  const addFn=(ad,name,size,kind)=>{if(!ad||fmap.size>=FUNC_CAP)return;
+    if(fmap.has(ad)){const f=fmap.get(ad);if(name&&!f.named){f.name=name;f.named=true;}if(size&&!f.size)f.size=size;return;}
+    fmap.set(ad,{addr:ad,name:name||("sub_"+hx(ad)),size:size||0,kind:kind||"local",named:!!name});};
+  for(const s of e.symbols)if(s.type===2&&s.value&&s.shndx!==0)addFn(s.value,s.name,s.size,"sym");
+  for(const s of e.dynsymbols)if(s.type===2&&s.value&&s.shndx!==0)addFn(s.value,s.name,s.size,"dyn");
+  for(const [ad,nm] of a.plt)addFn(ad,nm+"@plt",16,"plt");
+  if(e.h.entry)addFn(e.h.entry,a.symMap.get(e.h.entry)||"_start",0,"entry");
+  for(const ad of calls)if(!a.plt.has(ad)){const s=secAtAddr(e,ad);if(s&&(s.flags&SHF.EXEC))addFn(ad,null,0,"call");}
+  if(fmap.size>=FUNC_CAP)a.funcTrunc=true;
+  const list=Array.from(fmap.values()).sort((x,y)=>x.addr-y.addr);
+  for(let i=0;i<list.length;i++){const f=list[i],s=secAtAddr(e,f.addr);
+    const secEnd=s?s.addr+s.size:f.addr+64,next=i+1<list.length?list[i+1].addr:secEnd;
+    if(!f.size||f.addr+f.size>next)f.size=Math.max(1,Math.min(next,secEnd)-f.addr);
+    f.end=f.addr+f.size;
+    if(a.plt.has(f.addr))f.kind="plt";}
+  a.funcs=list;a.funcMap=new Map(list.map(f=>[f.addr,f]));
+  a.ms=performance.now()-t0;
+  return a;
+}
+function regionAt(a,ad){for(const r of a.regions)if(ad>=r.addr&&ad<r.addr+r.size)return r;return null;}
+function decodeRange(e,a,startAddr,budget,maxIns){
+  const mode=e.is64?64:32;
+  let r=regionAt(a,startAddr);
+  if(!r){if(!a.regions.length)return {insns:[],region:null,end:startAddr};
+    r=a.regions.find(x=>x.addr>=startAddr)||a.regions[0];startAddr=r.addr;}
+  const off=r.off+(startAddr-r.addr);
+  const stop=Math.min(r.off+r.size,off+budget,e.bytes.length);
+  const out=[];let p=off,ad=startAddr;
+  const cap=maxIns||120000;
+  while(p<stop&&out.length<cap){const ins=decode(e.bytes,p,ad,mode);out.push(ins);p+=ins.size;ad+=ins.size;}
+  return {insns:out,region:r,end:ad};
+}
+function funcInsns(e,a,f){
+  const mode=e.is64?64:32;
+  const off=offOfAddr(e,f.addr);
+  if(off<0)return [];
+  const budget=Math.min(f.size||64,400000);
+  const stop=Math.min(off+budget,e.bytes.length);
+  const out=[];let p=off,ad=f.addr;
+  while(p<stop&&out.length<60000){const ins=decode(e.bytes,p,ad,mode);out.push(ins);p+=ins.size;ad+=ins.size;}
+  return out;
+}
+async function scanStrings(e,min,cap,token,prog,base){
+  const b=e.bytes,N=b.length,out=[];let i=0,trunc=false;
+  const CH=1<<20;let nextYield=CH;
+  while(i<N){
+    const c=b[i];
+    if((c>=32&&c<=126)||c===9){
+      let j=i;while(j<N&&((b[j]>=32&&b[j]<=126)||b[j]===9))j++;
+      if(j-i>=min){
+        if(out.length>=cap){trunc=true;break;}
+        let t="";const lim=Math.min(j,i+400);for(let k=i;k<lim;k++)t+=String.fromCharCode(b[k]);
+        const sec=secAtOff(e,i);
+        out.push({off:i,len:j-i,text:t,sec:sec?sec.name:"\u2014",term:j<N&&b[j]===0,
+          addr:(sec&&(sec.flags&SHF.ALLOC)&&sec.type!==SHT.NOBITS)?sec.addr+(i-sec.off):0});}
+      i=j+1;
+    }else i++;
+    if(i>=nextYield){nextYield=i+CH;
+      prog("strings",(base||0.72)+(1-(base||0.72))*0.94*(i/N),out.length.toLocaleString()+" hits · "+bytesFmt(i));
+      ck(token);await YIELD();}
+  }
+  return {strings:out,truncated:trunc,scannedMin:min};
+}
+/* ============================ C LIFTER ============================ */
+function displayName(f){if(S.renames[f.addr])return S.renames[f.addr];
+  if(!S.opts.symbols&&f.kind!=="plt")return "sub_"+hx(f.addr);return f.name;}
+function typeOf(k){if(!S.opts.types)return k==="p"?"undefined8":k==="b"?"undefined1":"undefined4";
+  return k==="p"?"char *":k==="b"?"unsigned char":k==="l"?"long":"int";}
+function liftFunction(f,ins){
+  const e=S.elf,a=S.an;
+  const out={lines:[],blocks:[],params:[],vars:new Map(),frame:0,name:displayName(f),retType:"void"};
+  if(!ins||!ins.length){out.lines.push({c:"// no executable bytes at "+addr(f.addr),a:f.addr,d:0});return out;}
+  if(f.kind==="plt"){
+    const nm=f.name.replace(/@plt$/,"");
+    out.lines=[{c:"// import stub \u2014 resolved at load time by the dynamic linker",a:f.addr,d:0},
+      {c:"int "+nm+"(void);",a:f.addr,d:0},
+      {c:"// jmp *GOT["+addr(ins[0].ripTarget||0)+"]  \u2192  "+nm,a:ins[0].addr,d:0}];
+    out.retType="int";return out;}
+  const lidx=new Map();ins.forEach((x,j)=>lidx.set(x.addr,j));
+  const fEnd=f.addr+Math.max(f.size,ins[ins.length-1].addr+ins[ins.length-1].size-f.addr);
+  const lead=new Set([ins[0].addr]);
+  for(const i of ins){if(i.flow==="cond"||i.flow==="jmp"){if(i.target>=f.addr&&i.target<fEnd)lead.add(i.target);
+      if(i.addr+i.size<fEnd)lead.add(i.addr+i.size);}
+    else if(i.flow==="ret"&&i.addr+i.size<fEnd)lead.add(i.addr+i.size);}
+  const ls=Array.from(lead).sort((x,y)=>x-y);
+  const bIdx=new Map(),blocks=[];
+  let bi=0;
+  for(let k=0;k<ins.length;k++){
+    if(bi<ls.length&&ins[k].addr===ls[bi]){bIdx.set(ls[bi],blocks.length);blocks.push({i:blocks.length,addr:ls[bi],ins:[],succ:[],pred:[]});bi++;}
+    if(blocks.length)blocks[blocks.length-1].ins.push(ins[k]);}
+  for(const b of blocks)b.term=b.ins[b.ins.length-1];
+  const idxOf=ad=>bIdx.has(ad)?bIdx.get(ad):-1;
+  for(const b of blocks){const t=b.term;
+    const add=x=>{if(x!==undefined&&x>=0&&!b.succ.includes(x)){b.succ.push(x);blocks[x].pred.push(b.i);}};
+    if(t.flow==="cond"){add(idxOf(t.target));add(idxOf(t.addr+t.size));}
+    else if(t.flow==="jmp"){add(idxOf(t.target));}
+    else if(t.flow!=="ret"){add(idxOf(t.addr+t.size));}}
+  out.blocks=blocks;
+  const written=new Set(),used=[];
+  const DST=["mov","lea","add","sub","xor","or","and","movzx","movsx","movsxd","imul","shl","shr","sar","pop","inc","dec","not","neg"];
+  for(const i of ins)for(let k=0;k<i.ops.length;k++){const o=i.ops[k];
+    const isDst=k===0&&DST.includes(i.mn);
+    if(o.t==="reg"){if(isDst)written.add(o.canon);
+      else if(ARGREGS.includes(o.canon)&&!written.has(o.canon)&&!used.includes(o.canon))used.push(o.canon);}
+    else if(o.t==="mem"){for(const r of [o.base,o.index])if(r&&ARGREGS.includes(r)&&!written.has(r)&&!used.includes(r))used.push(r);}}
+  const isMain=f.name==="main",pnames={};
+  used.forEach((r,k)=>{pnames[r]=isMain?(k===0?"argc":"argv"):("param_"+(k+1));});
+  out.params=used.map((r,k)=>({reg:r,name:pnames[r],type:isMain?(k===0?"int":"char **"):"int"}));
+  const st={regs:Object.assign({},pnames),vars:new Map(),mem:new Map(),alias:new Map(),cmp:null,frame:0,rspAdj:0,temp:0,retType:"void",skipRet:false};
+  const clone=()=>Object.assign({},st.regs);
+  const slot=m=>{if(!m.base)return null;
+    if(m.base==="rbp"||m.base==="ebp")return m.disp<0?{n:"local_"+hx(-m.disp)}:{n:"arg_"+hx(m.disp)};
+    if(m.base==="rsp"||m.base==="esp")return {n:"local_"+hx(Math.max(0,64-(m.disp+st.rspAdj)))};
+    return null;};
+  const varType=(n,t)=>{const c=st.vars.get(n);if(!c||c==="int")st.vars.set(n,t||"int");};
+  const aliasOf=v=>st.alias.has(v)?st.alias.get(v):v;
+  const dataExpr=(ad,bits)=>{
+    if(ad===undefined||ad===null)return "DAT_0";
+    const nm=a.gotMap.get(ad)||a.symMap.get(ad);
+    if(S.opts.strings){const txt=readCStr(e,ad,120)||(a.strMap.get(ad)?a.strMap.get(ad).text:null);
+      if(txt&&txt.length>0&&txt.length<120)return '"'+txt.replace(/\\/g,"\\\\").replace(/"/g,'\\"').replace(/\n/g,"\\n").replace(/\t/g,"\\t")+'"';}
+    if(nm)return "&"+nm;
+    return "&DAT_"+hx(ad);};
+  const expr=o=>{
+    if(!o)return "?";
+    if(o.t==="imm")return imm(o.v);
+    if(o.t==="addr")return addr(o.v);
+    if(o.t==="reg")return st.regs[o.canon]!==undefined?st.regs[o.canon]:o.name;
+    if(o.t==="mem"){
+      if(o.rip)return dataExpr(o.target,o.bits);
+      const s=slot(o);
+      if(s){if(!st.mem.has(s.n)){varType(s.n,o.bits===64?"long":"int");st.mem.set(s.n,s.n);}
+        return st.alias.get(s.n)==="argv"?"argv":s.n;}
+      const base=o.base?aliasOf(st.regs[o.base]!==undefined?st.regs[o.base]:o.base):imm(o.disp);
+      const ix=o.index?" + "+aliasOf(st.regs[o.index]!==undefined?st.regs[o.index]:o.index)+(o.scale>1?"*"+o.scale:""):"";
+      const dd=o.disp?" "+(o.disp<0?"-":"+")+" "+imm(Math.abs(o.disp)):"";
+      const inner=base+ix+dd;
+      const am=/^argv \+ (0x[0-9a-fA-F]+|\d+)$/.exec(inner);
+      if(am){const dv2=am[1].startsWith("0x")?parseInt(am[1],16):Number(am[1]);
+        if(dv2%8===0)return "argv["+dv2/8+"]";}
+      const ct=o.bits===8?"unsigned char *":o.bits===64?"long *":"int *";
+      return "*("+ct+")("+inner+")";}
+    return "?";};
+  const setDst=(o,val,bits)=>{
+    if(o.t==="reg"){if(o.canon==="rsp"||o.canon==="rbp")return null;st.regs[o.canon]=val;return null;}
+    if(o.t==="mem"){const s=slot(o);
+      if(s){varType(s.n,bits===64?"long":bits===8?"byte":"int");st.mem.set(s.n,s.n);
+        if(/^(argc|argv|param_\d+)$/.test(val))st.alias.set(s.n,val);
+        return {c:s.n+" = "+val+";"};}
+      return {c:expr(o)+" = "+val+";"};}
+    return null;};
+  const newTemp=t=>{st.temp++;const n=(t==="p"?"pcVar":t==="l"?"lVar":"iVar")+st.temp;varType(n,t||"int");return n;};
+  const calleeName=i=>{if(i.sym)return i.sym.replace(/@plt$/,"");
+    if(i.target){const g=a.funcMap.get(i.target);if(g)return displayName(g);return "sub_"+hx(i.target);}
+    return expr(i.ops[0]);};
+  const raxUse=k=>{for(let j=k+1;j<ins.length;j++){const i2=ins[j];
+      if(i2.mn==="leave"||i2.mn==="nop"||i2.mn==="endbr64")continue;
+      if(i2.flow==="ret")return "ret";
+      const selfXor=i2.mn==="xor"&&i2.ops[0]&&i2.ops[1]&&i2.ops[0].t==="reg"&&i2.ops[1].t==="reg"&&i2.ops[0].canon===i2.ops[1].canon;
+      for(let q=0;q<i2.ops.length;q++){const o=i2.ops[q];
+        const isKill=q===0&&(["mov","lea","movzx","movsx","movsxd","pop"].includes(i2.mn)||selfXor);
+        if(o.t==="reg"&&o.canon==="rax")return isKill?false:true;
+        if(o.t==="mem"&&(o.base==="rax"||o.index==="rax"))return true;}
+      if(i2.flow==="cond"||i2.flow==="jmp"||i2.flow==="call")return false;}
+    return false;};
+  const lines=[];
+  const push=(c,d,ad)=>{lines.push({c,d,a:ad===undefined?null:ad});return lines.length-1;};
+  function runInsn(i,d){
+    const o=i.ops,E=expr;
+    switch(i.mn){
+      case "nop":case "endbr64":case "cdqe":case "cqo":case "leave":case "cld":case "pause":break;
+      case "push":if(o[0]&&o[0].t==="reg"&&o[0].canon==="rbp")st.frame=1;else{st.rspAdj-=8;push("PUSH("+E(o[0])+");",d,i.addr);}break;
+      case "pop":if(o[0]&&o[0].t==="reg"&&o[0].canon==="rbp")st.frame=1;else{setDst(o[0],E(o[0]),64);st.rspAdj+=8;}break;
+      case "mov":case "movzx":case "movsx":case "movsxd":{
+        if(o[0].t==="reg"&&(o[0].canon==="rbp"||o[0].canon==="rsp")&&o[1].t==="reg"&&(o[1].canon==="rsp"||o[1].canon==="rbp")){st.frame=1;break;}
+        let v=E(o[1]);
+        if(i.mn==="movzx"&&o[1].t==="mem"&&o[1].bits===8)v="(unsigned char)("+v+")";
+        if(i.mn==="movsxd")v="(long)("+v+")";
+        const r=setDst(o[0],v,o[0].bits||32);if(r)push(r.c,d,i.addr);break;}
+      case "lea":{let v;
+        if(o[1].t==="mem"&&o[1].rip)v=dataExpr(o[1].target,64);
+        else if(o[1].t==="mem"){const s=slot(o[1]);
+          if(s)v="&"+s.n;
+          else{const b=o[1].base?aliasOf(st.regs[o[1].base]!==undefined?st.regs[o[1].base]:o[1].base):"";
+            v=b+(o[1].disp?" "+(o[1].disp<0?"-":"+")+" "+imm(Math.abs(o[1].disp)):"");}}
+        else v=E(o[1]);
+        const r=setDst(o[0],v,64);if(r)push(r.c,d,i.addr);break;}
+      case "add":case "sub":case "and":case "or":case "xor":case "shl":case "shr":case "sar":case "imul":{
+        if(o[0].t==="reg"&&o[0].canon==="rsp"){
+          if(i.mn==="sub"&&o[1].t==="imm"){st.frame=Math.max(st.frame,o[1].v);st.rspAdj-=o[1].v;}
+          else if(i.mn==="add"&&o[1].t==="imm")st.rspAdj+=o[1].v;
+          break;}
+        const OP={add:"+",sub:"-",and:"&",or:"|",xor:"^",shl:"<<",shr:">>",sar:">>",imul:"*"}[i.mn];
+        const v=(i.mn==="xor"&&o[0].t==="reg"&&o[1].t==="reg"&&o[0].canon===o[1].canon)?"0":E(o[0])+" "+OP+" "+E(o[1]);
+        const r=setDst(o[0],v,o[0].bits||32);if(r)push(r.c,d,i.addr);break;}
+      case "inc":case "dec":case "not":case "neg":{
+        const v=(i.mn==="not"?"~":i.mn==="neg"?"-":"")+E(o[0])+(i.mn==="inc"?" + 1":i.mn==="dec"?" - 1":"");
+        const r=setDst(o[0],v,o[0].bits||32);if(r)push(r.c,d,i.addr);break;}
+      case "cmp":st.cmp={a:E(o[0]),b:E(o[1]),test:false};break;
+      case "test":st.cmp={a:E(o[0]),b:E(o[1]),test:true,same:o[0].t==="reg"&&o[1].t==="reg"&&o[0].canon===o[1].canon};break;
+      case "call":{
+        const nm=calleeName(i),proto=LIBC[nm];
+        let n=proto?proto.n:null;
+        const lk=lidx.get(i.addr);
+        if(n===null){let mx=-1;const dead=new Set();
+          for(let j=lk-1;j>=0&&lk-j<30;j--){const p=ins[j];if(!p||p.flow==="call")break;
+            for(let q=1;q<p.ops.length;q++){const so=p.ops[q];
+              if(so.t==="reg")dead.add(so.canon);
+              else if(so.t==="mem"){if(so.base)dead.add(so.base);if(so.index)dead.add(so.index);}}
+            if(p.ops[0]&&p.ops[0].t==="mem"){if(p.ops[0].base)dead.add(p.ops[0].base);if(p.ops[0].index)dead.add(p.ops[0].index);}
+            const d0=p.ops[0];
+            if(d0&&d0.t==="reg"&&ARGREGS.includes(d0.canon)&&!dead.has(d0.canon)&&
+               ["mov","lea","xor","add","sub","movzx","movsxd","pop"].includes(p.mn))
+              mx=Math.max(mx,ARGREGS.indexOf(d0.canon));}
+          n=mx+1;}
+        if(proto&&proto.v){const fmt=st.regs.rdi;
+          const cnt=(typeof fmt==="string"&&fmt.charAt(0)==='"')?(fmt.match(/%[0-9.\-+ #]*[diouxXeEfgGcspn]/g)||[]).length:0;
+          n=Math.max(1,Math.min(6,cnt+1));}
+        const args=ARGREGS.slice(0,Math.max(0,n)).map(r=>st.regs[r]!==undefined?st.regs[r]:r);
+        const call=nm+"("+args.join(", ")+")",use=raxUse(lk);
+        if(use==="ret"){push("return "+call+";",d,i.addr);st.retType=proto?proto.r:"int";st.skipRet=true;}
+        else if(use){const t=proto?(proto.r.indexOf("*")>=0?"p":(proto.r==="long"||proto.r==="size_t")?"l":"int"):"int";
+          const v=newTemp(t);push(v+" = "+call+";",d,i.addr);st.regs.rax=v;}
+        else push(call+";",d,i.addr);
+        st.cmp=null;delete st.regs.r10;delete st.regs.r11;break;}
+      case "syscall":{const no=st.regs.rax;let num=NaN;
+        if(typeof no==="string")num=/^0x/.test(no)?parseInt(no,16):parseInt(no,10);
+        const nm=SYSN[num],args=["rdi","rsi","rdx"].map(r=>st.regs[r]).filter(x=>x!==undefined);
+        push("syscall("+(nm?"SYS_"+nm:no)+(args.length?", "+args.join(", "):"")+");",d,i.addr);break;}
+      case "ret":{if(st.skipRet){st.skipRet=false;break;}
+        const v=st.regs.rax;
+        if(v!==undefined&&v!=="rax"){push("return "+v+";",d,i.addr);if(st.retType==="void")st.retType=/^"/.test(v)?"p":"int";}
+        else push("return;",d,i.addr);break;}
+      default:
+        if(i.flow==="cond"||i.flow==="jmp")break;
+        if(i.cls==="bad"){push("/* "+i.mn+" "+i.ops.map(opText).join(", ")+" */",d,i.addr);break;}
+        if(i.cls==="sse"||i.cls==="io"){push(i.mn+"("+i.ops.map(E).join(", ")+");",d,i.addr);break;}
+        push("/* "+i.mn+" "+i.ops.map(opText).join(", ")+" */",d,i.addr);
+    }
+  }
+  const condText=(i,inv)=>{let ci=CC.indexOf(i.mn.slice(1));if(ci<0)ci=4;if(inv)ci=CCINV[ci];
+    const cc=CC[ci],c=st.cmp;
+    if(!c)return "COND_"+cc+"()";
+    if(c.test&&c.same){const m={e:c.a+" == 0",ne:c.a+" != 0",s:c.a+" < 0",ns:c.a+" >= 0"};
+      return m[cc]||(c.a+" != 0");}
+    const OP={e:"==",ne:"!=",l:"<",le:"<=",g:">",ge:">=",b:"<",be:"<=",a:">",ae:">=",s:"<",ns:">="};
+    return c.a+" "+(OP[cc]||"!=")+" "+c.b;};
+  const needLabel=new Set(),loopLatch=new Map();
+  for(const b of blocks){const t=b.term;
+    if((t.flow==="cond"||t.flow==="jmp")&&t.target!==undefined){const ti=idxOf(t.target);
+      if(ti>=0&&ti<=b.i)loopLatch.set(ti,Math.max(loopLatch.get(ti)||0,b.i));}}
+  function runBlock(b,d){
+    for(let k=0;k<b.ins.length;k++){const i=b.ins[k];
+      if(i===b.term&&(i.flow==="cond"||i.flow==="jmp"))continue;
+      runInsn(i,d);}}
+  function mergeRax(A,B,atA,atB,dA,dB){
+    const va=A.rax,vb=B.rax;
+    if(va===vb){st.regs.rax=va;return;}
+    if(va===undefined&&vb===undefined)return;
+    const v=newTemp("int"),ins2=[];
+    if(atB!==null&&atB!==undefined)ins2.push([atB,v+" = "+(vb===undefined?"rax":vb)+";",dB]);
+    ins2.push([atA,v+" = "+(va===undefined?"rax":va)+";",dA]);
+    ins2.sort((x,y)=>y[0]-x[0]);
+    for(const [at,c,d] of ins2)lines.splice(at,0,{c,d,a:null});
+    st.regs.rax=v;}
+  function emit(lo,hi,d,loop,join){
+    let i=lo,guard=0;
+    while(i<hi&&guard++<6000){
+      const b=blocks[i];
+      if(needLabel.has(i))push("LAB_"+hx(b.addr)+":",Math.max(0,d-1),b.addr);
+      const latch=loopLatch.get(i);
+      if(latch!==undefined&&latch>=i&&latch<hi){
+        const t=b.term,exitIdx=latch+1,bodyStart=lines.length;
+        runBlock(b,d);
+        const hdrOnly=lines.length===bodyStart;
+        if(t.flow==="cond"&&idxOf(t.target)>=exitIdx&&hdrOnly){
+          push("while ("+condText(t,true)+") {",d,b.addr);
+          emit(i+1,latch+1,d+1,{hdr:i,exit:exitIdx},exitIdx);
+          push("}",d,null);
+        }else{
+          push("while (true) {",d,b.addr);
+          if(t.flow==="cond"&&idxOf(t.target)>=exitIdx)push("if ("+condText(t,false)+") break;",d+1,t.addr);
+          emit(i+1,latch+1,d+1,{hdr:i,exit:exitIdx},exitIdx);
+          push("}",d,null);}
+        st.regs=Object.assign({},pnames);st.cmp=null;
+        i=latch+1;continue;}
+      runBlock(b,d);
+      const t=b.term;
+      if(t.flow==="cond"){
+        const ti=idxOf(t.target),fi=idxOf(t.addr+t.size);
+        if(loop&&ti===loop.hdr){push("if (!("+condText(t,false)+")) break;",d,t.addr);i++;continue;}
+        if(loop&&ti===loop.exit){push("if ("+condText(t,false)+") break;",d,t.addr);i++;continue;}
+        if(ti<0||ti>=hi){if(ti!==join){push("if ("+condText(t,false)+") goto LAB_"+hx(t.target)+";",d,t.addr);needLabel.add(ti);}i++;continue;}
+        if(ti>i){
+          const last=blocks[ti-1],uj=last&&last.term.flow==="jmp"?idxOf(last.term.target):-1;
+          if(uj>ti&&uj<=hi&&fi>=0&&fi<ti){
+            const before=clone(),beforeCmp=st.cmp,ct=condText(t,false);
+            push("if ("+ct+") {",d,t.addr);
+            emit(ti,uj,d+1,loop,uj);const eA=lines.length,A=clone();
+            st.regs=before;st.cmp=beforeCmp;
+            push("} else {",d,null);
+            emit(fi,ti,d+1,loop,uj);const eB=lines.length,B=clone();
+            push("}",d,null);
+            mergeRax(A,B,eA,eB,d+1,d+1);
+            i=uj;continue;}
+          const before=clone(),beforeCmp=st.cmp,atIf=lines.length;
+          push("if ("+condText(t,true)+") {",d,t.addr);
+          emit(fi,ti,d+1,loop,ti);const eA=lines.length,A=clone();
+          push("}",d,null);
+          st.cmp=beforeCmp;
+          mergeRax(A,before,eA,atIf,d+1,d);
+          st.cmp=null;i=ti;continue;}
+        push("if ("+condText(t,false)+") goto LAB_"+hx(t.target)+";",d,t.addr);needLabel.add(ti);i++;continue;}
+      if(t.flow==="jmp"){
+        const ti=idxOf(t.target);
+        if(loop&&ti===loop.hdr){i++;continue;}
+        if(loop&&ti===loop.exit){push("break;",d,t.addr);i++;continue;}
+        if(ti===i+1||ti===join||ti===hi){i++;continue;}
+        push("goto LAB_"+hx(t.target)+";",d,t.addr);needLabel.add(ti);i++;continue;}
+      i++;}}
+  emit(0,blocks.length,1,null,-1);
+  const order=[];
+  for(const [n,t] of st.vars)if(!/^arg_/.test(n))order.push([n,t]);
+  order.sort((x,y)=>{const px=x[0].startsWith("local_")?0:1,py=y[0].startsWith("local_")?0:1;
+    if(px!==py)return px-py;
+    if(px===0)return (parseInt(y[0].split("_")[1],16)||0)-(parseInt(x[0].split("_")[1],16)||0);
+    return x[0].localeCompare(y[0]);});
+  const byType=new Map();
+  for(const [n,t] of order){const tn=t==="long"?typeOf("l"):t==="byte"?typeOf("b"):typeOf("int");
+    if(!byType.has(tn))byType.set(tn,[]);byType.get(tn).push(n);}
+  const decls=[];
+  for(const [t,ns] of byType)decls.push({c:t+" "+ns.join(", ")+";",d:1,a:null});
+  const rt=st.retType==="void"?"void":(LIBC[f.name]?LIBC[f.name].r:st.retType);
+  const sig=rt+" "+out.name+"("+(out.params.length?out.params.map(p=>p.type+(/\*$/.test(p.type)?"":" ")+p.name).join(", "):"void")+")";
+  out.lines=[{c:sig+" {",d:0,a:f.addr}].concat(decls.length?[{c:"",d:0,a:null}]:[],decls,lines,[{c:"}",d:0,a:null}]);
+  out.frame=st.frame;out.retType=rt;out.vars=st.vars;
+  return out;
+}
+/* ============================ UI SHELL ============================ */
+const TABS=[["overview","Overview"],["decompile","Decompiler"],["disasm","Disassembly"],["hex","Hex"],["strings","Strings"],["sections","Sections"],["symbols","Symbols"]];
+const rowH=()=>S.opts.density==="compact"?20:S.opts.density==="roomy"?28:24;
+function log(level,msg){S.log.push({t:stamp(),l:level,m:msg});if(S.log.length>400)S.log.shift();renderLog();}
+function renderLog(){const el=$("#log");if(!el)return;
+  el.innerHTML=S.log.slice(-150).map(l=>'<div class="lg '+l.l+'"><span class="t">'+l.t+'</span><span class="l">'+l.l.toUpperCase()+'</span><span class="m">'+esc(l.m)+'</span></div>').join("");
+  el.scrollTop=el.scrollHeight;$("#logCount").textContent=S.log.length+" events";}
+function toast(msg,kind,undo){
+  const el=document.createElement("div");el.className="toast "+(kind||"info");
+  el.innerHTML='<i class="i"></i><span>'+esc(msg)+'</span>';
+  if(undo){const b=document.createElement("button");b.className="btn sm";b.textContent="Undo";
+    b.onclick=()=>{undo();el.remove();Audio_.click();};el.appendChild(b);}
+  $("#toasts").appendChild(el);
+  setTimeout(()=>{el.classList.add("out");setTimeout(()=>el.remove(),220);},undo?6000:3000);}
+function destroyVL(){for(const v of S.vl)v.destroy();S.vl=[];}
+function mountVL(host,count,rh,fn){
+  if(host._vl){host._vl.destroy();S.vl=S.vl.filter(v=>v!==host._vl);}
+  host.innerHTML='<div class="vl-pad"></div><div class="vl-body"></div>';
+  const pad=host.children[0],body=host.children[1];
+  pad.style.height=(count*rh)+"px";host.style.setProperty("--rowh",rh+"px");
+  let a0=-1,b0=-1;
+  function draw(){const st=host.scrollTop,h=host.clientHeight||420;
+    const a=Math.max(0,Math.floor(st/rh)-8),b=Math.min(count,Math.ceil((st+h)/rh)+8);
+    if(a===a0&&b===b0)return;a0=a;b0=b;
+    let html="";for(let i=a;i<b;i++)html+=fn(i);
+    body.style.transform="translateY("+a*rh+"px)";body.innerHTML=html;}
+  const onS=()=>draw();host.addEventListener("scroll",onS,{passive:true});
+  const ro=new ResizeObserver(()=>{a0=-1;draw();});ro.observe(host);draw();
+  const api={destroy(){host.removeEventListener("scroll",onS);ro.disconnect();if(host._vl===api)host._vl=null;},
+    refresh(){a0=-1;draw();},to(i){host.scrollTop=Math.max(0,i*rh-host.clientHeight/2+rh);a0=-1;draw();},el:host};
+  host._vl=api;S.vl.push(api);return api;}
+/* progress */
+function progShow(on,title){const p=$("#progress");p.classList.toggle("on",!!on);
+  if(title)$("#pgTitle").textContent=title;
+  const l=$("#status .led");if(l)l.classList.toggle("busy",!!on);
+  $("#stMode").textContent=on?"WORKING":"READY";S.busy=!!on;}
+function prog(stage,pct,detail){
+  $("#pgStage").textContent=stage;
+  const p=Math.round(clamp(pct,0,1)*100);
+  $("#pgBar").style.width=p+"%";$("#pgPct").textContent=p+"%";
+  $("#pgDetail").textContent=detail||"—";}
+/* xref + instruction cache accumulation */
+function noteInsns(list){
+  const a=S.an;if(!a)return;
+  for(const i of list){
+    if(S.insnCache.size<200000)S.insnCache.set(i.addr,i);
+    if(i.target!==null&&i.target!==undefined){
+      i.sym=a.plt.get(i.target)||a.symMap.get(i.target)||null;
+      pushXref(i.target,i.addr,i.flow==="call"?"call":"jump");}
+    if(i.ripTarget!==undefined){
+      const nm=a.gotMap.get(i.ripTarget);
+      if(nm){i.sym=nm;i.dataSym=nm;}
+      pushXref(i.ripTarget,i.addr,"data");}}
+}
+function pushXref(to,from,kind){
+  if(S.xrefs.size>60000&&!S.xrefs.has(to))return;
+  let l=S.xrefs.get(to);if(!l){l=[];S.xrefs.set(to,l);}
+  if(l.length<64&&!l.some(x=>x.from===from))l.push({from,kind});}
+/* ============================ LOADING ============================ */
+async function loadBytes(bytes,name,quiet){
+  if(S.token)S.token.cancelled=true;
+  const token={cancelled:false};S.token=token;
+  progShow(true,"Analyzing "+name);prog("headers",0.02,bytesFmt(bytes.length));
+  await YIELD();
+  try{
+    const t0=performance.now();
+    const e=parseElf(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+    S.elf=e;
+    prog("headers",0.05,e.sections.length+" sections");ck(token);await YIELD();
+    const a=await buildIndex(e,token,prog);
+    S.an=a;
+    const sr=await scanStrings(e,Math.max(3,S.opts.minstr),STR_CAP,token,prog,0.72);
+    a.strings=sr.strings;a.strTrunc=sr.truncated;a.strScannedMin=sr.scannedMin;
+    a.strMap=new Map();for(const s of a.strings)if(s.addr&&!a.strMap.has(s.addr))a.strMap.set(s.addr,s);
+    prog("index",0.99,"finalizing");ck(token);await YIELD();
+    S.file={name,size:bytes.length};
+    S.xrefs=new Map();S.insnCache=new Map();S.liftCache=new Map();
+    S.sel=e.h.entry;S.selOff=null;S.strSel=new Set();S.hex.page=0;
+    const preferred=a.funcs.find(f=>f.name==="main")||a.funcs.find(f=>f.kind!=="plt"&&f.size>1)||a.funcs[0];
+    S.fn=preferred||null;
+    S.fnInsns=S.fn?funcInsns(e,a,S.fn):[];
+    noteInsns(S.fnInsns);
+    S.lift=S.fn?liftFunction(S.fn,S.fnInsns):null;
+    const r0=a.regions[0];
+    S.win.anchor=S.fn?S.fn.addr:(r0?r0.addr:0);
+    $("#fcName").textContent=name;$("#fcArch").textContent=e.machineName+" / "+(e.is64?"64":"32");
+    $("#stFile").innerHTML="<b>"+esc(name)+"</b> "+bytesFmt(bytes.length);
+    $("#stArch").textContent=e.typeName+" / "+e.machineName+" / "+(e.le?"LSB":"MSB");
+    $("#stPerf").textContent=a.funcs.length+" funcs / "+bytesFmt(a.execBytes)+" code / "+(performance.now()-t0).toFixed(0)+" ms";
+    $("#stHash").textContent="fnv1a "+hx(fnv1a(bytes),8);
+    if(window.crypto&&crypto.subtle&&crypto.subtle.digest&&bytes.length<=64*1024*1024){
+      crypto.subtle.digest("SHA-256",bytes).then(h=>{const u=new Uint8Array(h);let s="";for(let i=0;i<8;i++)s+=hx(u[i],2);
+        if(S.file.name===name)$("#stHash").textContent="sha256 "+s+"\u2026";}).catch(()=>{});}
+    log("ok","loaded "+name+" \u2014 "+bytesFmt(bytes.length)+", "+e.typeName+" "+e.machineName);
+    log("info","parsed "+e.sections.length+" sections / "+e.phdrs.length+" program headers / "+(e.symbols.length+e.dynsymbols.length)+" symbols"+(e.symTrunc?" (capped)":""));
+    log("info","recon: "+a.reconInsns.toLocaleString()+" instructions swept"+(a.reconPartial?" (budget reached — decode windows for the rest)":"")+" \u00b7 "+bytesFmt(a.execBytes)+" executable");
+    log("ok","recovered "+a.funcs.length+" functions"+(a.funcTrunc?" (capped)":"")+" / "+a.strings.length+" strings"+(a.strTrunc?" (capped)":"")+" / entropy "+a.entropy.toFixed(3)+(a.entropySampled?" (sampled)":""));
+    if(S.fn&&S.lift)log("lift","lifted "+displayName(S.fn)+"() \u2192 "+S.lift.lines.length+" lines in "+(performance.now()-t0).toFixed(0)+" ms total");
+    if(!a.regions.length)log("warn","no executable region \u2014 "+e.machineName+" target; hex, strings, sections and symbols remain fully available");
+    progShow(false);S.token=null;
+    if(!quiet){Audio_.sweep();const sc=$("#scan");sc.classList.remove("on");void sc.offsetWidth;sc.classList.add("on");
+      setTimeout(()=>sc.classList.remove("on"),900);}
+    renderAll();
+    if(S.tab==="disasm")loadWindow(S.win.anchor);
+    return true;
+  }catch(err){
+    progShow(false);S.token=null;
+    if(err.message===CANCELLED){log("warn","analysis cancelled");toast("Analysis cancelled","warn");return false;}
+    log("err","parse failed: "+err.message);toast("Rejected: "+err.message,"err");Audio_.err();return false;}
+}
+function readFile(f){
+  if(!f)return;
+  if(S.token)S.token.cancelled=true;
+  const token={cancelled:false};S.token=token;
+  progShow(true,"Reading "+f.name);prog("reading",0,bytesFmt(f.size));
+  if(f.size>256*1024*1024)log("warn","large specimen ("+bytesFmt(f.size)+") \u2014 streamed read, sampled entropy and windowed decoding engaged");
+  const r=new FileReader();
+  r.onprogress=ev=>{if(ev.lengthComputable)prog("reading",0.98*(ev.loaded/ev.total),bytesFmt(ev.loaded)+" / "+bytesFmt(ev.total));};
+  r.onload=()=>{
+    if(token.cancelled){progShow(false);S.token=null;return;}
+    S.token=null;
+    let b;
+    try{b=new Uint8Array(r.result);}catch(err){progShow(false);toast("Out of memory for this file","err");log("err","allocation failed for "+bytesFmt(f.size));return;}
+    loadBytes(b,f.name).then(ok=>{
+      if(ok){S.specimens.unshift({name:f.name,desc:"uploaded / "+bytesFmt(f.size),bytes:b,uploaded:true});
+        if(S.specimens.length>12)S.specimens.pop();
+        S.activeSpec=0;S.tab="decompile";renderAll();toast("Decompiled "+f.name,"ok");}});
+  };
+  r.onerror=()=>{progShow(false);S.token=null;toast("Could not read that file","err");Audio_.err();};
+  r.readAsArrayBuffer(f);
+}
+function initSpecimens(){S.specimens=SPECS.map(sp=>({name:sp.name,desc:sp.desc,bytes:buildSpecimen(sp),key:sp.key}));}
+function forge(){
+  const words=["alpha","bravo","cipher","delta","ember","flux","glyph","helix","ion","kernel","lumen","matrix"];
+  const w=words[Math.floor(Math.random()*words.length)]+"-"+words[Math.floor(Math.random()*words.length)];
+  const n=2+Math.floor(Math.random()*6),answer=1+Math.floor(Math.random()*98);
+  const sp=JSON.parse(JSON.stringify(SPECS[0]));
+  sp.name="forged_"+hx(Math.floor(Math.random()*0xffff),4)+".elf";
+  sp.desc="randomized / loop x"+n;
+  sp.rodata=[["msg","["+w+"] iteration marker"],["fmt","answer = %d ("+w+")\n"]];
+  const bytes=buildSpecimen(sp);
+  const e=parseElf(bytes.buffer);
+  const t=e.sections.find(s=>s.name===".text");
+  const dv=new DataView(bytes.buffer);
+  bytes[t.off+0x22]=n;dv.setUint32(t.off+0x3f,answer,true);
+  const rec={name:sp.name,desc:sp.desc,bytes,key:"forge"};
+  S.specimens.unshift(rec);if(S.specimens.length>12)S.specimens.pop();
+  S.activeSpec=0;loadBytes(rec.bytes,rec.name);
+  log("ok","forged specimen: loop bound "+n+", answer "+answer+", tag \""+w+"\"");
+  toast("Forged "+sp.name,"ok");}
+/* ============================ RENDER ============================ */
+function renderAll(){renderTabs();renderSpecs();renderFns();renderBookmarks();renderViews();renderControls();renderView();renderStatusSel();}
+function renderTabs(){
+  const a=S.an,e=S.elf;
+  const c={overview:0,decompile:a?a.funcs.length:0,disasm:a?bytesFmt(a.execBytes):0,hex:0,
+    strings:a?a.strings.length:0,sections:e?e.sections.length:0,symbols:e?e.symbols.length+e.dynsymbols.length:0};
+  $("#tabs").innerHTML=TABS.map(([k,l])=>'<button class="tab '+(S.tab===k?"on":"")+'" data-tab="'+k+'">'+l+
+    (c[k]?'<span class="cnt">'+(typeof c[k]==="number"&&c[k]>9999?(c[k]/1000).toFixed(0)+"k":c[k])+'</span>':'')+'</button>').join("");}
+function renderSpecs(){
+  $("#specList").innerHTML=S.specimens.map((s,i)=>'<div class="spec '+(i===S.activeSpec?"on":"")+' '+(s.uploaded?"up":"")+'" data-spec="'+i+'">'+
+    '<div class="ic">'+(s.uploaded?"UP":"ELF")+'</div><div class="t"><b>'+esc(s.name)+'</b><span>'+esc(s.desc)+' \u00b7 '+bytesFmt(s.bytes.length)+'</span></div></div>').join("");}
+function renderFns(){
+  const q=S.fnSearch.toLowerCase(),all=S.an?S.an.funcs:[];
+  const list=all.filter(f=>!q||displayName(f).toLowerCase().includes(q)||hx(f.addr).includes(q));
+  $("#fnCount").textContent=(list.length>400?"400/":"")+list.length;
+  $("#fnList").innerHTML=list.slice(0,400).map(f=>'<div class="item '+(S.fn&&S.fn.addr===f.addr?"on":"")+' '+(f.kind==="plt"?"imp":"")+'" data-fn="'+f.addr+'">'+
+    '<span class="addr">'+addr(f.addr)+'</span><span class="nm">'+esc(displayName(f))+'</span><span class="meta">'+(f.kind==="plt"?"plt":bytesFmt(f.size))+'</span></div>').join("")
+    ||'<div style="padding:10px;color:var(--faint);font-size:11px">no match</div>';}
+function renderBookmarks(){
+  $("#bmCount").textContent=S.bookmarks.length;
+  $("#bmList").innerHTML=S.bookmarks.length?S.bookmarks.map((b,i)=>'<div class="item" draggable="true" data-bm="'+i+'">'+
+    '<span class="grip">\u283f</span><span class="addr">'+addr(b.addr)+'</span><span class="nm">'+esc(b.label)+'</span>'+
+    '<button class="btn sm ghost" data-bmup="'+i+'" title="Move up">\u25b2</button>'+
+    '<button class="btn sm ghost danger" data-bmdel="'+i+'" title="Remove">\u2715</button></div>').join("")
+    :'<div style="padding:8px 10px;color:var(--faint);font-size:11px;line-height:1.6">No bookmarks yet. Select an address, then <b style="color:var(--dim)">+ Add</b>.</div>';}
+function renderViews(){
+  $("#viewList").innerHTML=S.views.length?S.views.map((v,i)=>'<div class="item" data-view="'+i+'"><span class="addr">\u25c8</span>'+
+    '<span class="nm">'+esc(v.name)+'</span><button class="btn sm ghost danger" data-viewdel="'+i+'">\u2715</button></div>').join("")
+    :'<div style="padding:8px 10px;color:var(--faint);font-size:11px;line-height:1.6">Save the current tab, function and filters as a reusable view.</div>';}
+function sw(id,label,on){return '<div class="sw '+(on?"on":"")+'" data-sw="'+id+'"><span>'+label+'</span><i class="track"></i></div>';}
+function renderControls(){
+  const o=S.opts;
+  $("#ctlBody").innerHTML=
+  '<div class="ctl"><div class="ctl-l"><label>Pseudo-C flavor</label></div><select data-opt="flavor">'+
+    '<option value="gnu"'+(o.flavor==="gnu"?" selected":"")+'>GNU C \u2014 typed locals</option>'+
+    '<option value="ghidra"'+(o.flavor==="ghidra"?" selected":"")+'>Ghidra-style \u2014 undefined*</option>'+
+    '<option value="raw"'+(o.flavor==="raw"?" selected":"")+'>Raw lift \u2014 register names</option></select></div>'+
+  '<div class="ctl"><div class="ctl-l"><label>Immediate format</label></div><div class="seg" data-seg="imm">'+
+    '<button data-v="hex" class="'+(o.imm==="hex"?"on":"")+'">0x hex</button><button data-v="dec" class="'+(o.imm==="dec"?"on":"")+'">decimal</button></div></div>'+
+  '<div class="ctl"><div class="ctl-l"><label>Decode window</label><span class="v">'+bytesFmt(o.window)+'</span></div><select data-opt="window">'+
+    [32768,131072,524288].map(v=>'<option value="'+v+'"'+(o.window===v?" selected":"")+'>'+bytesFmt(v)+' of code</option>').join("")+'</select></div>'+
+  '<div class="ctl"><div class="ctl-l"><label>Hex page size</label><span class="v">'+bytesFmt(o.hexPage)+'</span></div><select data-opt="hexPage">'+
+    [65536,262144,1048576].map(v=>'<option value="'+v+'"'+(o.hexPage===v?" selected":"")+'>'+bytesFmt(v)+' per page</option>').join("")+'</select></div>'+
+  '<div class="ctl"><div class="ctl-l"><label>Indent width</label><span class="v">'+o.indent+' sp</span></div>'+
+    '<input type="range" min="1" max="8" step="1" value="'+o.indent+'" data-opt="indent"></div>'+
+  '<div class="ctl"><div class="ctl-l"><label>Listing density</label></div><select data-opt="density">'+
+    '<option value="compact"'+(o.density==="compact"?" selected":"")+'>Compact \u00b7 20px</option>'+
+    '<option value="cozy"'+(o.density==="cozy"?" selected":"")+'>Cozy \u00b7 24px</option>'+
+    '<option value="roomy"'+(o.density==="roomy"?" selected":"")+'>Roomy \u00b7 28px</option></select></div>'+
+  '<div class="ctl"><div class="ctl-l"><label>Min string length</label><span class="v">'+o.minstr+' chars</span></div>'+
+    '<input type="range" min="3" max="24" step="1" value="'+o.minstr+'" data-opt="minstr"></div>'+
+  '<div class="ctl"><div class="ctl-l"><label>Accent system</label></div><select data-opt="theme">'+
+    '<option value="violet"'+(o.theme==="violet"?" selected":"")+'>Violet / magenta</option>'+
+    '<option value="phosphor"'+(o.theme==="phosphor"?" selected":"")+'>Phosphor green</option>'+
+    '<option value="amber"'+(o.theme==="amber"?" selected":"")+'>Amber CRT</option>'+
+    '<option value="ice"'+(o.theme==="ice"?" selected":"")+'>Ice blue</option></select></div>'+
+  sw("strings","Resolve string literals",o.strings)+sw("types","Infer local types",o.types)+
+  sw("addrs","Address gutter in C",o.addrs)+sw("rawbytes","Raw opcode bytes",o.rawbytes)+
+  sw("symbols","Use symbol names",o.symbols)+sw("cfg","Control-flow graph",o.cfg)+
+  '<div class="ctl" style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:0;padding-top:12px">'+
+    '<button class="btn sm" id="btnReset">\u21ba Reset</button><button class="btn sm" id="btnReanalyze">\u27f3 Re-analyze</button>'+
+    '<button class="btn sm" id="btnExport">\u2913 Export \u25be</button></div>'+
+  '<div class="ctl" style="border-bottom:0;color:var(--faint);font-size:10.5px;line-height:1.7">Large binaries are never fully decoded: code is lifted per function and disassembled in windows, hex is paged, entropy is sampled. Everything runs in this tab \u2014 uploads never leave your machine.</div>';}
+function renderCrumb(){
+  const f=S.fn;
+  const map={overview:["specimen",S.file.name],decompile:["lift",f?displayName(f)+"()":"\u2014"],
+    disasm:["window",S.an?bytesFmt(S.opts.window):"\u2014"],hex:["page",bytesFmt(S.opts.hexPage)],
+    strings:["ascii",S.an?S.an.strings.length+" hits":"\u2014"],sections:["headers",S.elf?S.elf.sections.length+" sections":"\u2014"],
+    symbols:["tables",S.elf?(S.elf.symbols.length+S.elf.dynsymbols.length)+" symbols":"\u2014"]};
+  const m=map[S.tab]||["",""];
+  $("#crumb").innerHTML='<span class="sep">\u25b8</span> '+esc(m[0])+' <span class="sep">/</span> <b>'+esc(m[1])+'</b>';
+  const acts=[];
+  if(S.tab==="decompile"&&f){acts.push('<button class="btn sm '+(S.split?"on":"")+'" id="btnSplit">C \u2194 ASM</button>');
+    acts.push('<button class="btn sm" id="btnRename">\u270e Rename</button>');
+    acts.push('<button class="btn sm" id="btnCopyC">\u29c9 Copy C</button>');
+    acts.push('<button class="btn sm" id="btnExportC">\u2913 .c</button>');}
+  if(S.tab==="disasm")acts.push('<button class="btn sm" id="btnExportAsm">\u2913 window.asm</button>');
+  if(S.tab==="strings"){acts.push('<button class="btn sm" id="btnStrAll">\u2611 Select page</button>');
+    acts.push('<button class="btn sm" id="btnStrCopy">\u29c9 Copy '+(S.strSel.size||"")+'</button>');
+    acts.push('<button class="btn sm" id="btnStrBm">\u2605 Bookmark '+(S.strSel.size||"")+'</button>');}
+  if(S.tab==="hex")acts.push('<button class="btn sm" id="btnHexEntry">\u21a6 Entry point</button>');
+  acts.push('<button class="btn sm ghost" id="btnReport">\u2913 report.json</button>');
+  $("#viewActions").innerHTML=acts.join("");}
+function renderStatusSel(){$("#stSel").innerHTML="sel <b>"+(S.sel!==null&&S.sel!==undefined?addr(S.sel):"\u2014")+"</b>";}
+function setSel(a){S.sel=a;renderStatusSel();}
+function renderView(){
+  destroyVL();renderCrumb();
+  const host=$("#view"),scan=$("#scan"),pg=$("#progress");
+  host.innerHTML="";host.appendChild(scan);host.appendChild(pg);
+  const pane=document.createElement("div");pane.className="pane";host.appendChild(pane);
+  try{
+    if(!S.elf){pane.innerHTML=emptyState();return;}
+    ({overview:vOverview,decompile:vDecompile,disasm:vDisasm,hex:vHex,strings:vStrings,sections:vSections,symbols:vSymbols})[S.tab](pane);
+  }catch(err){pane.innerHTML='<div class="empty"><div class="in"><h3>View error</h3><p>'+esc(err.message)+'</p></div></div>';
+    log("err","render "+S.tab+": "+err.message);}}
+function emptyState(){return '<div class="empty"><div class="in"><svg viewBox="0 0 48 48" fill="none" stroke-width="1.4"><path d="M24 3 42 13v22L24 45 6 35V13z"/><path d="M17 30V18h6a4 4 0 0 1 0 8h-6m6 0 5 4"/></svg><h3>No binary loaded</h3><p>Drop a Linux ELF executable anywhere, or pick a forged specimen from the left rail.</p></div></div>';}
+function hlC(src){
+  const re=/(\/\/[^\n]*)|("(?:\\.|[^"\\])*")|(\b0x[0-9a-fA-F]+\b|\b\d+\b)|\b(if|else|while|do|for|return|break|continue|goto|switch|case|default|sizeof)\b|\b(void|int|char|long|short|unsigned|signed|float|double|size_t|ssize_t|FILE|undefined[1248]?|byte|word|dword|qword|bool)\b|([A-Za-z_][A-Za-z_0-9]*)(?=\s*\()|\b(LAB_[0-9a-f]+)(?=:)|([A-Za-z_][A-Za-z_0-9]*)|([{}()\[\];,])|([+\-*/%<>=!&|^~?:]+)/g;
+  let out="",last=0,m;
+  while((m=re.exec(src))){
+    out+=esc(src.slice(last,m.index));
+    const cls=m[1]?"cm":m[2]?"str":m[3]?"num":m[4]?"kw":m[5]?"ty":m[6]?"fn":m[7]?"lbl":m[8]?(/^(local_|arg_|iVar|lVar|pcVar|uVar|param_|argc|argv|DAT_)/.test(m[8])?"vr":"id"):m[9]?"pun":"op";
+    out+='<span class="'+cls+'">'+esc(m[0])+'</span>';last=re.lastIndex;
+    if(re.lastIndex===m.index)re.lastIndex++;}
+  return out+esc(src.slice(last));}
+function asmHTML(i){
+  const ops=i.ops.map(o=>{
+    if(o.t==="reg")return '<span class="o-reg">'+esc(o.name)+'</span>';
+    if(o.t==="imm")return '<span class="o-imm">'+esc(imm(o.v))+'</span>';
+    if(o.t==="addr")return '<span class="o-adr">'+esc(addr(o.v))+'</span>'+(i.sym?' <span class="o-sym">&lt;'+esc(i.sym)+'&gt;</span>':"");
+    if(o.t==="mem"){const t=opText(o),p=t.indexOf("[");
+      return '<span class="o-ptr">'+esc(t.slice(0,p))+'</span><span class="o-mem">'+esc(t.slice(p))+'</span>';}
+    return esc(opText(o));
+  }).join('<span class="pun">, </span>');
+  let cmt="";
+  if(i.ripTarget!==undefined){const s=S.an.strMap.get(i.ripTarget);
+    if(S.opts.strings&&s)cmt='; "'+s.text.slice(0,42)+'"';
+    else if(i.dataSym)cmt="; \u2192 "+i.dataSym;
+    else cmt="; "+addr(i.ripTarget);}
+  const uc=S.comments[i.addr];if(uc)cmt=(cmt?cmt+"  ":"")+"; \u270e "+uc;
+  const by=S.opts.rawbytes?Array.from(i.raw).map(x=>hx(x,2)).join(" "):"";
+  return '<span class="a">'+addr(i.addr)+'</span>'+(S.opts.rawbytes?'<span class="b" style="width:118px">'+esc(by)+'</span>':"")+
+    '<span class="m m-'+i.cls+'">'+esc(i.mn)+'</span><span class="o">'+ops+'</span>'+(cmt?'<span class="c">'+esc(cmt)+'</span>':"");}
+/* ---------- decompiler ---------- */
+function vDecompile(pane){
+  const f=S.fn;
+  if(!f){pane.innerHTML=emptyState();return;}
+  if(!S.fnInsns.length){
+    pane.innerHTML='<div class="empty"><div class="in"><h3>'+esc(displayName(f))+'</h3><p>No liftable x86 code at '+addr(f.addr)+
+      '. This binary targets <b>'+esc(S.elf.machineName)+'</b>; the lifter covers x86-64 and i386. Hex, strings, sections and symbols remain fully available.</p></div></div>';
+    return;}
+  const key=f.addr+"|"+JSON.stringify(S.opts)+"|"+Object.keys(S.renames).length;
+  if(S.liftCache.has(key))S.lift=S.liftCache.get(key);
+  else{S.lift=liftFunction(f,S.fnInsns);if(S.liftCache.size>60)S.liftCache.clear();S.liftCache.set(key,S.lift);}
+  const L=S.lift,showSplit=S.split&&window.innerWidth>760;
+  pane.innerHTML='<div class="split '+(showSplit?"":"nosplit")+'">'+
+    '<div class="codepane"><div class="paneh"><span class="t">Recovered C</span><span class="badge ac">'+L.lines.length+' lines</span>'+
+      '<span class="badge cy">'+L.blocks.length+' blocks</span>'+(L.frame?'<span class="badge am">frame '+L.frame+'B</span>':"")+
+      '<div class="r"><span style="font-family:var(--mono);font-size:10px;color:var(--faint)">'+esc(S.opts.flavor)+'</span></div></div>'+
+      '<div class="codewrap" id="cwrap"></div></div>'+
+    (showSplit?'<div class="codepane" style="border-right:0"><div class="paneh"><span class="t">Disassembly</span>'+
+      '<span class="badge mg">'+S.fnInsns.length+' insns</span><div class="r"><button class="btn sm ghost" id="btnAsmFull">window here \u2197</button></div></div>'+
+      '<div class="vl" id="asmVL"></div></div>':"")+'</div>';
+  const cw=$("#cwrap"),ind=S.opts.indent;
+  let html="";
+  L.lines.forEach((ln,i)=>{
+    const a=ln.a,has=a!==null&&a!==undefined;
+    if(has&&S.comments[a])html+='<div class="cl" data-a="'+a+'"><span class="ln"></span><span class="ca"></span><code>'+
+      " ".repeat(ln.d*ind)+'<span class="cm">// \u270e '+esc(S.comments[a])+'</span></code></div>';
+    html+='<div class="cl '+(/^(if|while|return|break|goto)/.test(ln.c)?"brk":"")+'" data-a="'+(has?a:"")+'" data-l="'+i+'">'+
+      '<span class="ln">'+(i+1)+'</span><span class="ca">'+(S.opts.addrs&&has?addr(a):"")+'</span><code>'+hlC(" ".repeat(ln.d*ind)+ln.c)+'</code></div>';});
+  cw.innerHTML=html;
+  cw.addEventListener("mouseover",ev=>{const el=ev.target.closest(".cl");if(!el||!el.dataset.a)return;hlAsm(Number(el.dataset.a),false);});
+  cw.addEventListener("click",ev=>{const el=ev.target.closest(".cl");if(!el||!el.dataset.a)return;
+    const a=Number(el.dataset.a);setSel(a);hlAsm(a,true);Audio_.tick();
+    $$(".cl",cw).forEach(c=>c.classList.toggle("hl",Number(c.dataset.a)===a));});
+  cw.addEventListener("dblclick",ev=>{const el=ev.target.closest(".cl");if(el&&el.dataset.a)openDrawer(Number(el.dataset.a));});
+  if(showSplit){
+    const ins=S.fnInsns;
+    mountVL($("#asmVL"),ins.length,rowH(),i=>'<div class="asmrow" data-a="'+ins[i].addr+'">'+asmHTML(ins[i])+'</div>');
+    const host=$("#asmVL");
+    host.addEventListener("click",ev=>{const el=ev.target.closest(".asmrow");if(!el)return;
+      const a=Number(el.dataset.a);setSel(a);Audio_.tick();
+      $$(".asmrow",host).forEach(r=>r.classList.toggle("hl",Number(r.dataset.a)===a));
+      $$(".cl",cw).forEach(c=>c.classList.toggle("hl",Number(c.dataset.a)===a));
+      const first=$$(".cl",cw).find(c=>Number(c.dataset.a)===a);if(first)first.scrollIntoView({block:"nearest",behavior:"smooth"});});
+    host.addEventListener("dblclick",ev=>{const el=ev.target.closest(".asmrow");if(el)openDrawer(Number(el.dataset.a));});
+    $("#btnAsmFull").onclick=()=>{S.tab="disasm";renderAll();loadWindow(f.addr);};}
+  if(S.opts.cfg)injectCFG(pane,L,f);}
+function hlAsm(a,scroll){
+  const host=$("#asmVL");if(!host)return;
+  $$(".asmrow",host).forEach(r=>r.classList.toggle("hl",Number(r.dataset.a)===a));
+  if(scroll){const k=S.fnInsns.findIndex(i=>i.addr===a);
+    if(k>=0){const rh=rowH(),want=k*rh-host.clientHeight/2;
+      if(Math.abs(host.scrollTop-want)>host.clientHeight*0.45)host.scrollTop=Math.max(0,want);}}}
+function injectCFG(pane,L,f){
+  const blocks=L.blocks;if(!blocks.length)return;
+  const holder=document.createElement("div");
+  holder.style.cssText="flex:0 0 auto;border-top:1px solid var(--line);padding:10px 12px;background:rgba(10,10,20,.6)";
+  const edgesTotal=blocks.reduce((n,b)=>n+b.succ.length,0);
+  const legend='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">'+
+    '<span style="font-family:var(--disp);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)">Control-flow graph</span>'+
+    '<span class="badge ac">true</span><span class="badge am">false</span><span class="badge mg">jmp</span><span class="badge cy">back-edge</span>'+
+    '<span style="margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--faint)">'+blocks.length+' blocks \u00b7 '+edgesTotal+' edges</span></div>';
+  if(blocks.length>140){
+    holder.innerHTML=legend+'<div class="cfgnote"><b>'+blocks.length+' basic blocks</b> \u2014 beyond the interactive graph limit of 140. '+
+      'The recovered C above still covers every block; use the synchronized disassembly to walk this function.</div>';
+    pane.appendChild(holder);return;}
+  const layer=new Array(blocks.length).fill(0);
+  for(let pass=0;pass<blocks.length;pass++){let ch=false;
+    for(const b of blocks)for(const s of b.succ){if(s>b.i&&layer[s]<layer[b.i]+1){layer[s]=layer[b.i]+1;ch=true;}}
+    if(!ch)break;}
+  const cols=new Map(),pos=[];
+  for(const b of blocks){const l=layer[b.i],c=cols.get(l)||0;cols.set(l,c+1);pos[b.i]={x:c,y:l};}
+  let maxCol=0,maxRow=0;cols.forEach(v=>{if(v>maxCol)maxCol=v;});
+  for(const l of layer)if(l>maxRow)maxRow=l;maxRow+=1;
+  const W=Math.max(300,maxCol*186+24),H=maxRow*74+22,BW=164,BH=42;
+  const cx=i=>12+pos[i].x*186+BW/2,cy=i=>12+pos[i].y*74;
+  let paths="",boxes="";
+  for(const b of blocks){
+    const t=b.term,edges=[];
+    if(t.flow==="cond"){edges.push([b.succ[0],"e-t","T"]);edges.push([b.succ[1],"e-f","F"]);}
+    else if(t.flow==="jmp")edges.push([b.succ[0],b.succ[0]<b.i?"e-b":"e-j",""]);
+    else if(t.flow!=="ret"&&b.succ[0]!==undefined)edges.push([b.succ[0],"e-n",""]);
+    for(const [s,cls,lab] of edges){if(s===undefined)continue;
+      const x1=cx(b.i),y1=cy(b.i)+BH,x2=cx(s),y2=cy(s);
+      let d;
+      if(s<b.i){const off=Math.max(x1,x2)+50;d="M"+x1+" "+y1+" C"+off+" "+(y1+26)+","+off+" "+(y2-26)+","+x2+" "+y2;}
+      else d="M"+x1+" "+y1+" C"+x1+" "+(y1+28)+","+x2+" "+(y2-28)+","+x2+" "+y2;
+      paths+='<path class="'+cls+'" d="'+d+'" opacity=".85"/>';
+      if(lab)paths+='<text x="'+((x1+x2)/2+(lab==="T"?10:-10))+'" y="'+((y1+y2)/2)+'" font-size="8" fill="'+(lab==="T"?"#b6ff3d":"#ffb020")+'">'+lab+'</text>';}}
+  for(const b of blocks){
+    const x=12+pos[b.i].x*186,y=cy(b.i),first=b.ins[0],last=b.term;
+    boxes+='<g class="bb" data-b="'+b.i+'" data-a="'+b.addr+'"><rect x="'+x+'" y="'+y+'" width="'+BW+'" height="'+BH+'" rx="7"/>'+
+      '<text class="a" x="'+(x+9)+'" y="'+(y+15)+'">'+addr(b.addr)+'</text>'+
+      '<text x="'+(x+9)+'" y="'+(y+28)+'">'+esc((first.mn+" "+first.ops.map(opText).join(",")).slice(0,24))+'</text>'+
+      '<text x="'+(x+9)+'" y="'+(y+38)+'" opacity=".65">'+b.ins.length+' insn \u00b7 '+esc(last.mn)+'</text></g>';}
+  holder.innerHTML=legend+'<div class="cfg"><svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" style="max-width:none">'+paths+boxes+'</svg></div>';
+  pane.appendChild(holder);
+  holder.addEventListener("click",ev=>{const g=ev.target.closest(".bb");if(!g)return;
+    $$(".bb",holder).forEach(x=>x.classList.remove("on"));g.classList.add("on");
+    const a=Number(g.dataset.a);setSel(a);Audio_.click();
+    const cw=$("#cwrap");if(!cw)return;
+    $$(".cl",cw).forEach(c=>c.classList.toggle("hl",Number(c.dataset.a)===a));
+    const line=$$(".cl",cw).find(c=>Number(c.dataset.a)===a);
+    if(line)line.scrollIntoView({block:"center",behavior:"smooth"});
+    hlAsm(a,true);});}
+/* ---------- windowed disassembly ---------- */
+let disasmVL=null;
+function buildWinRows(){
+  const a=S.an,rows=[],seen=new Set();
+  const lo=S.win.insns.length?S.win.insns[0].addr:0,hi=S.win.end;
+  for(const f of a.funcs){if(f.addr>=lo&&f.addr<hi&&!seen.has(f.addr)){seen.add(f.addr);rows.push({t:"f",f});}}
+  for(const i of S.win.insns)rows.push({t:"i",i});
+  rows.sort((x,y)=>{const ax=x.t==="f"?x.f.addr:x.i.addr,ay=y.t==="f"?y.f.addr:y.i.addr;
+    if(ax!==ay)return ax-ay;return x.t==="f"?-1:1;});
+  S.win.rows=rows;}
+function vDisasm(pane){
+  const a=S.an;
+  if(!a.regions.length){pane.innerHTML='<div class="empty"><div class="in"><h3>No x86 code</h3><p>This binary targets '+
+    esc(S.elf.machineName)+'. The windowed lifter supports x86-64 and i386.</p></div></div>';return;}
+  const regs=a.regions;
+  pane.innerHTML='<div class="vt">'+
+    '<div class="navgrp"><button class="btn sm ghost" id="wPrev" title="Previous window">\u25c0</button>'+
+      '<span class="lbl" id="wRange">\u2014</span><button class="btn sm ghost" id="wNext" title="Next window">\u25b6</button></div>'+
+    '<select id="wRegion" style="width:auto;min-width:132px">'+regs.map((r,i)=>'<option value="'+i+'">'+esc(r.name)+' \u00b7 '+bytesFmt(r.size)+'</option>').join("")+'</select>'+
+    '<div class="srch" style="margin:0;width:200px"><svg viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke-width="1.5"/><path d="M10.6 10.6 14 14" stroke-width="1.5" stroke-linecap="round"/></svg>'+
+      '<input id="dSearch" placeholder="jump to address\u2026" spellcheck="false"></div>'+
+    '<span class="badge cy" id="wCount">\u2014</span>'+
+    (a.reconPartial?'<span class="badge am">recon partial \u00b7 windows decode on demand</span>':"")+
+    '<span class="badge">'+esc(S.elf.machineName)+'</span></div>'+
+    '<div class="vl" id="dVL"></div>';
+  const host=$("#dVL");
+  host.addEventListener("click",ev=>{const el=ev.target.closest(".asmrow");if(!el)return;
+    setSel(Number(el.dataset.a));Audio_.tick();disasmVL&&disasmVL.refresh();});
+  host.addEventListener("dblclick",ev=>{const el=ev.target.closest(".asmrow");if(el)openDrawer(Number(el.dataset.a));});
+  $("#wPrev").onclick=()=>{const r=S.win.region;if(!r)return;
+    loadWindow(Math.max(r.addr,(S.win.insns[0]?S.win.insns[0].addr:r.addr)-S.opts.window));Audio_.click();};
+  $("#wNext").onclick=()=>{const r=S.win.region;if(!r)return;
+    if(S.win.end>=r.addr+r.size){toast("End of "+r.name,"info");return;}
+    loadWindow(S.win.end);Audio_.click();};
+  $("#wRegion").addEventListener("change",ev=>{const r=regs[Number(ev.target.value)];if(r)loadWindow(r.addr);});
+  $("#dSearch").addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;
+    const q=ev.target.value.trim().toLowerCase();if(!q)return;
+    const v=/^(0x)?[0-9a-f]+$/.test(q)?parseInt(q.replace(/^0x/,""),16):NaN;
+    if(!isNaN(v)){loadWindow(v);return;}
+    const f=a.funcs.find(x=>displayName(x).toLowerCase().includes(q));
+    if(f)loadWindow(f.addr);else toast("No match for "+q,"warn");});
+  loadWindow(S.win.anchor,true);
+}
+function loadWindow(anchor,keepPane){
+  const a=S.an,e=S.elf;if(!a||!a.regions.length)return;
+  let r=regionAt(a,anchor);
+  if(!r){r=a.regions.find(x=>x.addr>=anchor)||a.regions[0];anchor=r.addr;}
+  anchor=clamp(anchor,r.addr,r.addr+r.size-1);
+  const res=decodeRange(e,a,anchor,S.opts.window,120000);
+  S.win={anchor,insns:res.insns,region:res.region,end:res.end,rows:[]};
+  noteInsns(res.insns);buildWinRows();
+  const host=$("#dVL");if(!host)return;
+  const rows=S.win.rows;
+  disasmVL=mountVL(host,rows.length,rowH(),k=>{
+    const rr=rows[k];
+    if(rr.t==="f")return '<div class="asmrow fnrow" data-a="'+rr.f.addr+'"><span class="a">'+addr(rr.f.addr)+'</span>'+
+      '<span style="color:var(--warm);font-weight:700">'+esc(displayName(rr.f))+'</span>'+
+      '<span class="c">; '+bytesFmt(rr.f.size)+' \u00b7 '+rr.f.kind+'</span></div>';
+    return '<div class="asmrow '+(S.sel===rr.i.addr?"hl":"")+'" data-a="'+rr.i.addr+'">'+asmHTML(rr.i)+'</div>';});
+  const wr=$("#wRange");if(wr)wr.textContent=addr(anchor)+" \u2013 "+addr(res.end);
+  const wc=$("#wCount");if(wc)wc.textContent=res.insns.length.toLocaleString()+" insns";
+  const sel=$("#wRegion");if(sel){const i=a.regions.indexOf(res.region);if(i>=0)sel.value=String(i);}
+  const pv=$("#wPrev"),nx=$("#wNext");
+  if(pv)pv.disabled=anchor<=res.region.addr;
+  if(nx)nx.disabled=res.end>=res.region.addr+res.region.size;
+  renderCrumb();
+}
+function jumpDisasm(ad){if(S.tab!=="disasm"){S.win.anchor=ad;return;}loadWindow(ad);}
+/* ---------- paged hex ---------- */
+let hexVL=null;
+function hexPages(){return Math.max(1,Math.ceil(S.elf.bytes.length/S.opts.hexPage));}
+function vHex(pane){
+  const e=S.elf,b=e.bytes,PS=S.opts.hexPage,pages=hexPages();
+  S.hex.page=clamp(S.hex.page,0,pages-1);
+  pane.innerHTML='<div class="vt"><span class="badge cy">'+bytesFmt(b.length)+'</span>'+
+    '<div class="navgrp"><button class="btn sm ghost" id="hPrev">\u25c0</button><span class="lbl" id="hRange">\u2014</span>'+
+      '<button class="btn sm ghost" id="hNext">\u25b6</button></div>'+
+    '<span class="badge" id="hPage">\u2014</span>'+
+    '<div class="srch" style="margin:0;width:200px"><svg viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke-width="1.5"/><path d="M10.6 10.6 14 14" stroke-width="1.5" stroke-linecap="round"/></svg>'+
+      '<input id="hexJump" placeholder="goto offset (hex)\u2026" spellcheck="false"></div>'+
+    e.sections.filter(s=>s.size&&s.type!==8).slice(0,8).map(s=>'<span class="chip" data-hexsec="'+s.off+'">'+esc(s.name)+'</span>').join("")+
+    '</div><div class="vl" id="hVL"></div><div class="hexbar" id="hexBar"><span>select a byte to decode it</span></div>';
+  function paint(scrollRow){
+    const p=S.hex.page,start=p*PS,len=Math.min(PS,b.length-start),n=Math.ceil(len/16);
+    hexVL=mountVL($("#hVL"),n,rowH(),k=>{
+      const o=start+k*16;let by="",as="";
+      for(let j=0;j<16;j++){const q=o+j;
+        if(q<b.length){const v=b[q],cls=v===0?"z":(v>=32&&v<=126)?"p":v>=128?"hi":"";
+          by+='<span class="by '+cls+' '+(S.selOff===q?"sel":"")+'" data-o="'+q+'">'+hx(v,2)+'</span>';
+          as+=(v>=32&&v<=126)?esc(String.fromCharCode(q<b.length?String.fromCharCode(v):".")):'<span class="np">.</span>';}
+        else{by+='<span class="by">  </span>';as+=" ";}}
+      return '<div class="hexrow"><span class="off">'+hx(o,8)+'</span><span class="bytes">'+by+'</span><span class="asc">'+as+'</span></div>';});
+    $("#hRange").textContent=hx(start,8)+" \u2013 "+hx(start+len,8);
+    $("#hPage").textContent="page "+(p+1)+" / "+pages;
+    $("#hPrev").disabled=p<=0;$("#hNext").disabled=p>=pages-1;
+    if(scrollRow!==undefined)hexVL.to(scrollRow);
+  }
+  paint();
+  $("#hVL").addEventListener("click",ev=>{const t=ev.target.closest(".by");if(!t||!t.dataset.o)return;
+    const o=Number(t.dataset.o);S.selOff=o;
+    const sec=secAtOff(e,o),va=sec&&(sec.flags&SHF.ALLOC)?sec.addr+(o-sec.off):null;
+    if(va!==null)setSel(va);
+    const v=b[o],u16=o+1<b.length?e.dv.getUint16(o,true):0,u32=o+3<b.length?e.dv.getUint32(o,true):0,
+      u64=o+7<b.length?Number(e.dv.getBigUint64(o,true)):0;
+    $("#hexBar").innerHTML='<span>off <b>'+hx(o,8)+'</b></span><span class="sp">\u2502</span>'+
+      '<span>vaddr <b>'+(va!==null?addr(va):"unmapped")+'</b></span><span class="sp">\u2502</span>'+
+      '<span>section <b>'+esc(sec?sec.name:"\u2014")+'</b></span><span class="sp">\u2502</span>'+
+      '<span>u8 <b>'+v+'</b> (0x'+hx(v,2)+')</span><span class="sp">\u2502</span>'+
+      '<span>i8 <b>'+(v>127?v-256:v)+'</b></span><span class="sp">\u2502</span>'+
+      '<span>u16le <b>'+u16+'</b></span><span class="sp">\u2502</span>'+
+      '<span>u32le <b>'+u32+'</b></span><span class="sp">\u2502</span>'+
+      '<span>u64le <b>'+u64+'</b></span><span class="sp">\u2502</span>'+
+      '<span>ascii <b>'+(v>=32&&v<=126?esc(String.fromCharCode(v)):"\u00b7")+'</b></span>';
+    hexVL.refresh();Audio_.tick();});
+  $("#hPrev").onclick=()=>{if(S.hex.page>0){S.hex.page--;paint(0);Audio_.click();}};
+  $("#hNext").onclick=()=>{if(S.hex.page<hexPages()-1){S.hex.page++;paint(0);Audio_.click();}};
+  $("#hexJump").addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;
+    const v=parseInt(ev.target.value.trim().replace(/^0x/,""),16);
+    if(isNaN(v)||v<0||v>=b.length){toast("Offset out of range","warn");return;}
+    S.hex.page=Math.floor(v/PS);paint(Math.floor((v%PS)/16));toast("Offset "+hx(v,8),"info");Audio_.click();});
+  pane.addEventListener("click",ev=>{const c=ev.target.closest("[data-hexsec]");if(!c)return;
+    const o=Number(c.dataset.hexsec);S.hex.page=Math.floor(o/PS);paint(Math.floor((o%PS)/16));Audio_.click();});
+  S._hexPaint=paint;
+}
+function hexGoto(off){S.hex.page=Math.floor(off/S.opts.hexPage);
+  if(S.tab==="hex"&&S._hexPaint)S._hexPaint(Math.floor((off%S.opts.hexPage)/16));}
+/* ---------- strings ---------- */
+let strRows=[],strVL=null;
+function vStrings(pane){
+  const a=S.an,secs=Array.from(new Set(a.strings.map(s=>s.sec)));
+  pane.innerHTML=(a.strTrunc?'<div class="notice">\u26a0 <span><b>String index capped at '+STR_CAP.toLocaleString()+' hits</b> to keep a huge binary responsive. Narrow the scan with a longer minimum length.</span></div>':"")+
+    '<div class="vt"><div class="srch" style="margin:0;flex:1;min-width:170px;max-width:320px">'+
+    '<svg viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke-width="1.5"/><path d="M10.6 10.6 14 14" stroke-width="1.5" stroke-linecap="round"/></svg>'+
+    '<input id="strQ" placeholder="grep strings\u2026" value="'+esc(S.strSearch)+'" spellcheck="false"></div>'+
+    '<span class="chip '+(S.strSec==="all"?"on":"")+'" data-strsec="all">all</span>'+
+    secs.slice(0,6).map(s=>'<span class="chip '+(S.strSec===s?"on":"")+'" data-strsec="'+esc(s)+'">'+esc(s)+'</span>').join("")+
+    '<select id="strSort" style="width:auto;min-width:132px"><option value="off"'+(S.strSort==="off"?" selected":"")+'>sort: offset</option>'+
+    '<option value="len"'+(S.strSort==="len"?" selected":"")+'>sort: length</option>'+
+    '<option value="alpha"'+(S.strSort==="alpha"?" selected":"")+'>sort: A\u2192Z</option></select>'+
+    '<span class="badge ac" id="strCount">0</span><span class="badge">min '+S.opts.minstr+'</span></div><div class="vl" id="sVL"></div>';
+  function refresh(){
+    const q=S.strSearch.toLowerCase();
+    strRows=a.strings.filter(s=>s.len>=S.opts.minstr&&(!q||s.text.toLowerCase().includes(q))&&(S.strSec==="all"||s.sec===S.strSec));
+    if(S.strSort==="len")strRows.sort((x,y)=>y.len-x.len);
+    else if(S.strSort==="alpha")strRows.sort((x,y)=>x.text.localeCompare(y.text));
+    else strRows.sort((x,y)=>x.off-y.off);
+    $("#strCount").textContent=strRows.length.toLocaleString()+" hits";
+    strVL=mountVL($("#sVL"),strRows.length,rowH(),k=>{const s=strRows[k];
+      return '<div class="strrow '+(S.strSel.has(s.off)?"sel":"")+'" data-k="'+k+'"><span class="ck">'+(S.strSel.has(s.off)?"\u2713":"")+'</span>'+
+        '<span class="a">'+hx(s.off,8)+'</span><span class="sc">'+esc(s.sec)+'</span><span class="ln">'+s.len+'</span>'+
+        '<span class="s">'+esc(s.text.slice(0,220))+'</span></div>';});}
+  refresh();S._strRefresh=refresh;
+  $("#sVL").addEventListener("click",ev=>{const el=ev.target.closest(".strrow");if(!el)return;
+    const s=strRows[Number(el.dataset.k)];if(!s)return;
+    if(ev.target.closest(".ck")){if(S.strSel.has(s.off))S.strSel.delete(s.off);else S.strSel.add(s.off);
+      strVL.refresh();renderCrumb();Audio_.tick();return;}
+    if(s.addr){setSel(s.addr);openDrawer(s.addr);}
+    else{S.tab="hex";renderAll();hexGoto(s.off);}});
+  $("#strQ").addEventListener("input",ev=>{S.strSearch=ev.target.value;refresh();});
+  $("#strSort").addEventListener("change",ev=>{S.strSort=ev.target.value;refresh();Audio_.click();});
+  pane.addEventListener("click",ev=>{const c=ev.target.closest("[data-strsec]");if(!c)return;
+    S.strSec=c.dataset.strsec;$$("[data-strsec]",pane).forEach(x=>x.classList.toggle("on",x.dataset.strsec===S.strSec));
+    refresh();Audio_.click();});}
+async function rescanStrings(){
+  const e=S.elf,a=S.an;if(!e||!a)return;
+  if(S.opts.minstr>=a.strScannedMin){renderView();return;}
+  if(S.token)S.token.cancelled=true;
+  const token={cancelled:false};S.token=token;
+  progShow(true,"Re-scanning strings");prog("strings",0,"min length "+S.opts.minstr);
+  try{
+    const sr=await scanStrings(e,Math.max(3,S.opts.minstr),STR_CAP,token,prog,0);
+    a.strings=sr.strings;a.strTrunc=sr.truncated;a.strScannedMin=sr.scannedMin;
+    a.strMap=new Map();for(const s of a.strings)if(s.addr&&!a.strMap.has(s.addr))a.strMap.set(s.addr,s);
+    log("info","strings re-scan @ min "+S.opts.minstr+": "+a.strings.length+" hits");
+    progShow(false);S.token=null;renderTabs();renderView();
+  }catch(err){progShow(false);S.token=null;
+    if(err.message!==CANCELLED){log("err","string scan: "+err.message);toast("Scan failed","err");}}
+}
+/* ---------- symbols ---------- */
+let symRows=[],symVL=null;
+function vSymbols(pane){
+  const e=S.elf,types=["all","FUNC","OBJECT","NOTYPE","SECTION","FILE"];
+  pane.innerHTML=(e.symTrunc?'<div class="notice">\u26a0 <span><b>Symbol tables capped at '+SYM_CAP.toLocaleString()+' entries each.</b> Filtering and sorting operate on the loaded set.</span></div>':"")+
+    '<div class="vt"><div class="srch" style="margin:0;flex:1;min-width:170px;max-width:300px">'+
+    '<svg viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke-width="1.5"/><path d="M10.6 10.6 14 14" stroke-width="1.5" stroke-linecap="round"/></svg>'+
+    '<input id="symQ" placeholder="filter symbols\u2026" value="'+esc(S.symSearch)+'" spellcheck="false"></div>'+
+    types.map(t=>'<span class="chip '+(S.symType===t?"on":"")+'" data-symtype="'+t+'">'+t.toLowerCase()+'</span>').join("")+
+    '<select id="symSort" style="width:auto;min-width:126px"><option value="value"'+(S.symSort==="value"?" selected":"")+'>sort: value</option>'+
+    '<option value="name"'+(S.symSort==="name"?" selected":"")+'>sort: name</option>'+
+    '<option value="size"'+(S.symSort==="size"?" selected":"")+'>sort: size</option></select>'+
+    '<span class="badge ac" id="symCount">0</span><span class="badge mg">'+e.dynsymbols.length+' dynamic</span>'+
+    (!e.symbols.length?'<span class="badge am">stripped \u2014 dynsym only</span>':"")+'</div><div class="vl" id="yVL"></div>';
+  const all=e.symbols.concat(e.dynsymbols);
+  function refresh(){
+    const q=S.symSearch.toLowerCase();
+    symRows=all.filter(s=>(S.symType==="all"||STT[s.type]===S.symType)&&(!q||s.name.toLowerCase().includes(q)));
+    if(S.symSort==="name")symRows.sort((x,y)=>x.name.localeCompare(y.name));
+    else if(S.symSort==="size")symRows.sort((x,y)=>y.size-x.size);
+    else symRows.sort((x,y)=>x.value-y.value);
+    $("#symCount").textContent=symRows.length.toLocaleString()+" symbols";
+    symVL=mountVL($("#yVL"),symRows.length,rowH(),k=>{const s=symRows[k];
+      const shn={0:"UNDEF",65521:"ABS",65522:"COMMON"}[s.shndx]||(e.sections[s.shndx]?e.sections[s.shndx].name:String(s.shndx));
+      return '<div class="strrow" data-k="'+k+'"><span class="a">'+(s.value?addr(s.value):"--------")+'</span>'+
+        '<span class="ln">'+s.size+'</span><span class="sc" style="width:66px;color:'+(s.type===2?"var(--mg)":"var(--cy)")+'">'+(STT[s.type]||s.type)+'</span>'+
+        '<span class="sc" style="width:56px;color:var(--am)">'+(STB[s.bind]||s.bind)+'</span>'+
+        '<span class="sc" style="width:66px;color:var(--faint)">'+esc(shn)+'</span>'+
+        '<span class="s" style="color:var(--txt)">'+esc(s.name||"(unnamed)")+'</span>'+
+        '<span class="ln" style="width:70px;color:var(--faint)">'+esc(s.table)+'</span></div>';});}
+  refresh();
+  $("#yVL").addEventListener("click",ev=>{const el=ev.target.closest(".strrow");if(!el)return;
+    const s=symRows[Number(el.dataset.k)];if(!s)return;
+    if(!s.value){toast("Undefined symbol \u2014 imported at runtime","info");return;}
+    setSel(s.value);openDrawer(s.value);Audio_.click();});
+  $("#symQ").addEventListener("input",ev=>{S.symSearch=ev.target.value;refresh();});
+  $("#symSort").addEventListener("change",ev=>{S.symSort=ev.target.value;refresh();});
+  pane.addEventListener("click",ev=>{const c=ev.target.closest("[data-symtype]");if(!c)return;
+    S.symType=c.dataset.symtype;$$("[data-symtype]",pane).forEach(x=>x.classList.toggle("on",x.dataset.symtype===S.symType));
+    refresh();Audio_.click();});}
+/* ---------- sections ---------- */
+function vSections(pane){
+  const e=S.elf,a=S.an,h=e.h;
+  const colors=["#3b3b6b","#7c4dff","#00e0ff","#ff2d95","#b6ff3d","#ffb020","#38bdf8","#f472b6","#4ade80","#facc15"];
+  const map=e.sections.filter(s=>s.size&&s.type!==8);
+  const flagStr=f=>[f&1?"W":"",f&2?"A":"",f&4?"X":"",f&0x10?"M":"",f&0x40?"T":""].join("")||"\u2014";
+  const pTypeName=t=>({0:"NULL",1:"LOAD",2:"DYNAMIC",3:"INTERP",4:"NOTE",6:"PHDR",7:"TLS",0x6474e550:"GNU_EH_FRAME",0x6474e551:"GNU_STACK",0x6474e552:"GNU_RELRO"}[t]||("0x"+hx(t)));
+  const sTypeName=t=>({0:"NULL",1:"PROGBITS",2:"SYMTAB",3:"STRTAB",4:"RELA",5:"HASH",6:"DYNAMIC",7:"NOTE",8:"NOBITS",9:"REL",11:"DYNSYM",14:"INIT_ARRAY",15:"FINI_ARRAY",0x6ffffff6:"GNU_HASH",0x6fffffff:"VERSYM",0x6ffffffe:"VERNEED",0x6ffffffd:"VERDEF"}[t]||("0x"+hx(t)));
+  pane.innerHTML='<div class="scroll"><div class="pad">'+
+    '<div class="grid2" style="margin-bottom:14px"><div class="card"><h4>ELF header</h4>'+
+    [["Class",e.is64?"ELF64":"ELF32"],["Data",e.le?"2's complement, little endian":"big endian"],
+     ["Type",e.typeName+(h.type===3?" (PIE / shared)":"")],["Machine",e.machineName],["Version",h.version+" (current)"],
+     ["Entry point",addr(h.entry)],["Program headers",h.phoff+" ("+h.phnum+" x "+h.phentsize+"B)"],
+     ["Section headers",h.shoff+" ("+h.shnum+" x "+h.shentsize+"B)"],["Flags","0x"+hx(h.flags)],["Interpreter",e.interp||"\u2014"]]
+      .map(([k,v])=>'<div class="kv"><span class="k">'+esc(k)+'</span><span class="v '+(k==="Entry point"?"cy":"")+'">'+esc(String(v))+'</span></div>').join("")+
+    '</div><div class="card"><h4>File layout</h4><div class="memmap">'+
+    map.map((s,i)=>'<div data-secoff="'+s.off+'" title="'+esc(s.name)+' \u00b7 '+bytesFmt(s.size)+'" style="width:'+Math.max(.4,s.size/e.size*100)+'%;background:linear-gradient(180deg,'+colors[i%colors.length]+','+colors[i%colors.length]+'88)"></div>').join("")+
+    '</div><div class="legend">'+map.slice(0,12).map((s,i)=>'<span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(s.name)+'</span>').join("")+'</div>'+
+    '<div style="margin-top:12px">'+[["Total size",bytesFmt(e.size)],
+      ["Allocatable",bytesFmt(e.sections.filter(s=>s.flags&2).reduce((n,s)=>n+s.size,0))],
+      ["Executable",bytesFmt(a.execBytes)],
+      ["Entropy",a.entropy.toFixed(4)+(a.entropySampled?" (sampled)":"")]].map(([k,v])=>'<div class="kv"><span class="k">'+k+'</span><span class="v ac">'+esc(v)+'</span></div>').join("")+
+    '</div></div></div>'+
+    '<div class="card" style="margin-bottom:14px;padding:0;overflow:hidden"><div style="padding:12px 14px 0"><h4>Program headers \u2014 '+e.phdrs.length+' segments</h4></div>'+
+    '<div style="overflow:auto;max-height:260px"><table><thead><tr><th>#</th><th>Type</th><th>Offset</th><th>VirtAddr</th><th>FileSiz</th><th>MemSiz</th><th>Flags</th><th>Align</th></tr></thead><tbody>'+
+    e.phdrs.map(p=>'<tr data-secoff="'+p.off+'"><td>'+p.idx+'</td><td class="'+(p.type===1?"cy":p.type===PT.GNU_STACK?"ac":p.type===PT.GNU_RELRO?"am":"")+'">'+pTypeName(p.type)+'</td>'+
+      '<td>0x'+hx(p.off,6)+'</td><td class="n">'+addr(p.vaddr)+'</td><td>0x'+hx(p.filesz)+'</td><td>0x'+hx(p.memsz)+'</td>'+
+      '<td class="mg">'+(p.flags&4?"R":"-")+(p.flags&2?"W":"-")+(p.flags&1?"E":"-")+'</td><td>0x'+hx(p.align)+'</td></tr>').join("")+
+    '</tbody></table></div></div>'+
+    '<div class="card" style="padding:0;overflow:hidden"><div style="padding:12px 14px 0;display:flex;align-items:center;gap:8px">'+
+    '<h4 style="margin:0">Section headers \u2014 '+e.sections.length+'</h4><select id="secSort" style="width:auto;margin-left:auto;min-width:130px">'+
+    '<option value="idx"'+(S.secSort==="idx"?" selected":"")+'>sort: index</option><option value="name"'+(S.secSort==="name"?" selected":"")+'>sort: name</option>'+
+    '<option value="addr"'+(S.secSort==="addr"?" selected":"")+'>sort: address</option><option value="size"'+(S.secSort==="size"?" selected":"")+'>sort: size</option></select></div>'+
+    '<div style="overflow:auto;max-height:420px" id="secTable"></div></div></div></div>';
+  function table(){
+    const rows=e.sections.slice();
+    if(S.secSort==="size")rows.sort((x,y)=>y.size-x.size);
+    else if(S.secSort==="name")rows.sort((x,y)=>x.name.localeCompare(y.name));
+    else if(S.secSort==="addr")rows.sort((x,y)=>x.addr-y.addr);
+    $("#secTable").innerHTML='<table><thead><tr><th>#</th><th>Name</th><th>Type</th><th>Address</th><th>Offset</th><th>Size</th><th>Flg</th><th>Al</th><th>Entropy</th></tr></thead><tbody>'+
+      rows.map(s=>{const en=a.secEntropy.get(s.idx);
+        return '<tr data-secoff="'+s.off+'"><td>'+s.idx+'</td><td class="n">'+esc(s.name||"\u2014")+'</td>'+
+        '<td class="'+(s.type===2||s.type===11?"mg":"")+'">'+sTypeName(s.type)+'</td><td class="cy">'+(s.addr?addr(s.addr):"\u2014")+'</td>'+
+        '<td>0x'+hx(s.off,6)+'</td><td>'+bytesFmt(s.size)+'</td><td class="ac">'+flagStr(s.flags)+'</td><td>'+s.align+'</td>'+
+        '<td><div style="display:flex;align-items:center;gap:7px"><div class="bar"><i style="width:'+(en?en/8*100:0)+'%"></i></div>'+
+        '<span style="font-size:10px">'+(en?en.toFixed(2):"\u2014")+'</span></div></td></tr>';}).join("")+'</tbody></table>';}
+  table();
+  $("#secSort").addEventListener("change",ev=>{S.secSort=ev.target.value;table();Audio_.click();});
+  pane.addEventListener("click",ev=>{const t=ev.target.closest("[data-secoff]");if(!t)return;
+    const o=Number(t.dataset.secoff);S.tab="hex";renderAll();hexGoto(o);Audio_.click();});}
+/* ---------- overview ---------- */
+function vOverview(pane){
+  const e=S.elf,a=S.an,h=S.elf.h;
+  const dyn=Array.isArray(e.dynamic)?e.dynamic:[];
+  const gnuStack=e.phdrs.find(p=>p.type===PT.GNU_STACK),relro=e.phdrs.find(p=>p.type===PT.GNU_RELRO);
+  const canary=a.imports.indexOf("__stack_chk_fail")>=0,bindNow=dyn.some(d=>d.tag===30||d.tag===24);
+  const checks=[
+    [h.type===3,"PIE / ASLR","Position-independent executable \u2014 load address randomized","ET_EXEC \u2014 fixed load base"],
+    [!!gnuStack&&!(gnuStack.flags&1),"NX stack","GNU_STACK segment is non-executable",gnuStack?"stack segment is executable":"no GNU_STACK segment"],
+    [!!relro,"RELRO",relro?"GNU_RELRO covers "+bytesFmt(relro.memsz)+(bindNow?" \u00b7 full (BIND_NOW)":" \u00b7 partial"):"no GNU_RELRO segment",
+      relro?"lazy binding keeps the GOT writable":"GOT stays writable"],
+    [canary,"Stack canary","__stack_chk_fail is referenced","no canary symbol present"],
+    [e.symbols.length>0,"Not stripped",".symtab present with "+e.symbols.length.toLocaleString()+" symbols","symbol table removed"],
+    [a.entropy<7.2,"Not packed","entropy "+a.entropy.toFixed(2)+" below 7.20","high entropy \u2014 possibly packed"]];
+  const ent=decodeRange(e,a,h.entry,128,8).insns;
+  const ring=v=>{const r=34,c=2*Math.PI*r;
+    return '<svg width="88" height="88" viewBox="0 0 88 88"><circle cx="44" cy="44" r="'+r+'" stroke="#1c1c34" stroke-width="9" fill="none"/>'+
+    '<circle cx="44" cy="44" r="'+r+'" stroke="url(#eg)" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+(c*(1-v/8))+'" transform="rotate(-90 44 44)"/>'+
+    '<text x="44" y="42" text-anchor="middle" font-family="monospace" font-size="17" fill="#f4ece0">'+v.toFixed(2)+'</text>'+
+    '<text x="44" y="57" text-anchor="middle" font-family="monospace" font-size="8" fill="#6d6a94">bits/byte</text>'+
+    '<defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00e0ff"/><stop offset="1" stop-color="#ff2d95"/></linearGradient></defs></svg>';};
+  const big=e.size>8*1024*1024;
+  pane.innerHTML='<div class="scroll"><div class="pad">'+
+    '<div class="hero rev"><h1>'+esc(S.file.name)+'</h1><div class="tags">'+
+      '<span class="badge cy">'+esc(e.typeName)+'</span><span class="badge mg">'+esc(e.machineName)+'</span>'+
+      '<span class="badge">'+(e.is64?"ELF64":"ELF32")+'</span><span class="badge">'+(e.le?"little endian":"big endian")+'</span>'+
+      '<span class="badge ac">'+bytesFmt(e.size)+'</span><span class="badge am">entry '+addr(h.entry)+'</span>'+
+      (big?'<span class="badge ac">large-file mode</span>':"")+
+      (e.interp?'<span class="badge">'+esc(e.interp)+'</span>':"")+'</div>'+
+      '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;position:relative">'+
+      '<button class="btn primary" id="ovLift">\u21af Decompile '+(S.fn?esc(displayName(S.fn)):"entry")+'</button>'+
+      '<button class="btn" id="ovAsm">\u2261 Disassembly window</button><button class="btn" id="ovHex">\u25a6 Hex pages</button>'+
+      '<button class="btn" id="ovUpload">\u21a5 Upload another ELF</button></div></div>'+
+    '<div class="grid3 rev" style="margin-bottom:14px;animation-delay:.05s">'+
+      [["Functions",a.funcs.length,"cy"],["Code",bytesFmt(a.execBytes),""],["Strings",a.strings.length,"ac"],
+       ["Sections",e.sections.length,""],["Imports",a.imports.length,"mg"],["Xrefs found",S.xrefs.size,"am"]]
+      .map(([k,v,c])=>'<div class="card"><h4>'+k+'</h4><div class="stat '+c+'">'+(typeof v==="number"&&v>9999?(v/1000).toFixed(1)+"k":v)+'</div></div>').join("")+'</div>'+
+    '<div class="grid2 rev" style="margin-bottom:14px;animation-delay:.1s"><div class="card"><h4>Hardening posture</h4>'+
+      checks.map(([ok,t,d,x])=>'<div class="sec-check '+(ok?"y":"n")+'"><div class="m">'+(ok?"\u2713":"!")+'</div><div><b>'+t+'</b><span>'+esc(ok?d:x)+'</span></div></div>').join("")+
+    '</div><div class="card"><h4>Byte entropy</h4><div style="display:flex;align-items:center;gap:16px">'+ring(a.entropy)+
+      '<div style="flex:1">'+e.sections.filter(s=>a.secEntropy.has(s.idx)).sort((x,y)=>a.secEntropy.get(y.idx)-a.secEntropy.get(x.idx)).slice(0,5)
+        .map(s=>'<div class="kv"><span class="k">'+esc(s.name)+'</span><span class="v">'+a.secEntropy.get(s.idx).toFixed(3)+'</span></div>').join("")+'</div></div>'+
+      '<div style="margin-top:12px;font-size:11px;color:var(--faint);line-height:1.6">'+
+      (a.entropySampled?"Sampled across 64 evenly spaced 64 KB windows — constant cost regardless of file size.":"Exact Shannon entropy over every byte.")+'</div></div></div>'+
+    '<div class="grid2 rev" style="margin-bottom:14px;animation-delay:.13s"><div class="card"><h4>Scale &amp; streaming</h4>'+
+      [["File size",bytesFmt(e.size)],["Executable regions",a.regions.length+" \u00b7 "+bytesFmt(a.execBytes)],
+       ["Recon sweep",a.reconInsns.toLocaleString()+" insns"+(a.reconPartial?" (budgeted)":" (complete)")],
+       ["Decode window",bytesFmt(S.opts.window)],["Hex pages",hexPages().toLocaleString()+" \u00d7 "+bytesFmt(S.opts.hexPage)],
+       ["Resident bytes",bytesFmt(e.size)+" + index"]].map(([k,v])=>'<div class="kv"><span class="k">'+k+'</span><span class="v cy">'+esc(v)+'</span></div>').join("")+
+      '<div style="margin-top:11px;font-size:11px;color:var(--faint);line-height:1.6">Code is decoded on demand per window and per function, so a 500 MB binary costs the same to browse as a 5 KB one.</div></div>'+
+    '<div class="card"><h4>Entry point '+addr(h.entry)+'</h4>'+
+      '<div style="font-family:var(--mono);font-size:11.5px;line-height:1.9">'+
+      (ent.length?ent.map(i=>'<div style="display:flex;gap:10px"><span style="color:var(--cy)">'+addr(i.addr)+'</span>'+
+        '<span class="m-'+i.cls+'" style="font-weight:700">'+esc(i.mn)+'</span><span>'+esc(i.ops.map(opText).join(", "))+'</span></div>').join("")
+        :'<span style="color:var(--faint)">entry point is not inside an executable region</span>')+'</div></div></div>'+
+    '<div class="grid2 rev" style="animation-delay:.16s"><div class="card"><h4>Imported symbols ('+a.imports.length+')</h4><div style="display:flex;flex-wrap:wrap;gap:6px">'+
+      (a.imports.length?a.imports.slice(0,60).map(n=>'<span class="badge mg" style="cursor:pointer" data-imp="'+esc(n)+'">'+esc(n)+'</span>').join("")
+        :'<span style="color:var(--faint);font-size:11px">statically linked \u2014 no dynamic imports</span>')+'</div></div>'+
+    '<div class="card"><h4>Recovered functions</h4>'+
+      a.funcs.filter(f=>f.kind!=="plt").slice(0,8).map(f=>'<div class="kv" data-fnjump="'+f.addr+'" style="cursor:pointer">'+
+        '<span class="k">'+addr(f.addr)+'</span><span class="v cy">'+esc(displayName(f))+' \u00b7 '+bytesFmt(f.size)+'</span></div>').join("")+'</div></div>'+
+    '</div></div>';
+  $("#ovLift").onclick=()=>{S.tab="decompile";renderAll();Audio_.click();};
+  $("#ovAsm").onclick=()=>{S.tab="disasm";renderAll();Audio_.click();};
+  $("#ovHex").onclick=()=>{S.tab="hex";renderAll();Audio_.click();};
+  $("#ovUpload").onclick=()=>$("#fileInput").click();
+  pane.addEventListener("click",ev=>{
+    const j=ev.target.closest("[data-fnjump]");
+    if(j){selectFn(Number(j.dataset.fnjump));S.tab="decompile";renderAll();return;}
+    const im=ev.target.closest("[data-imp]");
+    if(im){S.symSearch=im.dataset.imp;S.symType="all";S.tab="symbols";renderAll();}});}
+/* ---------- selection / drawer ---------- */
+function selectFn(ad){
+  const f=S.an.funcMap.get(ad);if(!f)return;
+  const t0=performance.now();
+  S.fn=f;S.sel=f.addr;S.win.anchor=f.addr;
+  S.fnInsns=funcInsns(S.elf,S.an,f);noteInsns(S.fnInsns);
+  S.lift=liftFunction(f,S.fnInsns);
+  log("lift","lifted "+displayName(f)+"() \u2192 "+S.lift.lines.length+" lines from "+S.fnInsns.length+" insns in "+(performance.now()-t0).toFixed(1)+" ms");
+  renderFns();renderView();renderStatusSel();}
+function openDrawer(ad){
+  setSel(ad);
+  const e=S.elf,a=S.an;
+  let ins=S.insnCache.get(ad);
+  if(!ins&&regionAt(a,ad)){const r=decodeRange(e,a,ad,64,1);ins=r.insns[0];if(ins){noteInsns(r.insns);}}
+  const fn=a.funcs.find(f=>ad>=f.addr&&ad<f.end);
+  const sym=a.symMap.get(ad)||a.plt.get(ad)||a.gotMap.get(ad);
+  const xr=S.xrefs.get(ad)||[],off=offOfAddr(e,ad),sec=secAtAddr(e,ad);
+  const raw=off>=0?Array.from(e.bytes.slice(off,off+16)).map(x=>hx(x,2)).join(" "):"\u2014";
+  const str=a.strMap.get(ad);
+  const name=S.renames[ad]||sym||(fn?displayName(fn):"")||("DAT_"+hx(ad));
+  const d=$("#drawer");
+  d.innerHTML='<div class="dh"><span class="badge cy">'+addr(ad)+'</span><span class="t">'+esc(name)+'</span><button class="btn sm ghost" id="dClose">\u2715</button></div>'+
+  '<div class="db"><div class="dsec"><h5>Location</h5>'+
+    '<div class="kv"><span class="k">file offset</span><span class="v">'+(off>=0?"0x"+hx(off,8):"unmapped")+'</span></div>'+
+    '<div class="kv"><span class="k">section</span><span class="v cy">'+esc(sec?sec.name:"\u2014")+'</span></div>'+
+    '<div class="kv"><span class="k">function</span><span class="v mg">'+esc(fn?displayName(fn):"\u2014")+'</span></div>'+
+    '<div class="kv"><span class="k">bytes</span><span class="v">'+esc(raw)+'</span></div>'+
+    (str?'<div class="kv"><span class="k">string</span><span class="v ac">"'+esc(str.text.slice(0,60))+'"</span></div>':"")+'</div>'+
+  (ins?'<div class="dsec"><h5>Instruction</h5><div class="asmrow" style="padding:0;height:auto;line-height:1.9">'+asmHTML(ins)+'</div>'+
+    (ins.ripTarget!==undefined?'<div class="kv" style="margin-top:8px"><span class="k">rip target</span><span class="v cy">'+addr(ins.ripTarget)+'</span></div>':"")+
+    (ins.target?'<div class="kv"><span class="k">branch target</span><span class="v mg">'+addr(ins.target)+'</span></div>':"")+'</div>':"")+
+  '<div class="dsec"><h5>Cross-references ('+xr.length+')</h5>'+
+    (xr.length?xr.slice(0,24).map(x=>{const g=a.funcs.find(f=>x.from>=f.addr&&x.from<f.end);
+      return '<div class="xref" data-xref="'+x.from+'"><span class="d">'+(x.kind==="call"?"\u25b6 call":x.kind==="data"?"\u25c6 data":"\u21b7 jump")+'</span>'+
+      '<span>'+addr(x.from)+'</span><span style="margin-left:auto;color:var(--faint)">'+esc(g?g.name:"?")+'</span></div>';}).join("")
+      :'<div style="color:var(--faint);font-size:11px;line-height:1.6">None discovered yet \u2014 references accumulate as code windows and functions are decoded.</div>')+'</div>'+
+  '<div class="dsec"><h5>Rename</h5><input type="text" id="dRename" value="'+esc(S.renames[ad]||sym||"")+'" placeholder="symbol name\u2026" spellcheck="false">'+
+    '<div style="display:flex;gap:6px;margin-top:7px"><button class="btn sm" id="dRenameSave">Save name</button>'+
+    '<button class="btn sm ghost danger" id="dRenameDel">Clear</button></div></div>'+
+  '<div class="dsec"><h5>Comment</h5><textarea id="dComment" placeholder="annotation shown in C and disassembly\u2026">'+esc(S.comments[ad]||"")+'</textarea>'+
+    '<div style="display:flex;gap:6px;margin-top:7px"><button class="btn sm" id="dCommentSave">Save comment</button>'+
+    '<button class="btn sm ghost danger" id="dCommentDel">Delete</button></div></div>'+
+  '<div class="dsec" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" id="dBm">\u2605 Bookmark</button>'+
+    '<button class="btn sm" id="dHex">\u25a6 In hex</button><button class="btn sm" id="dAsm">\u2261 In disassembly</button>'+
+    (fn?'<button class="btn sm" id="dLift">\u21af Decompile</button>':"")+'</div></div>';
+  d.classList.add("open");Audio_.click();
+  $("#dClose").onclick=()=>d.classList.remove("open");
+  d.onclick=ev=>{const x=ev.target.closest("[data-xref]");if(!x)return;
+    const from=Number(x.dataset.xref);openDrawer(from);if(S.tab==="disasm")loadWindow(from);};
+  $("#dRenameSave").onclick=()=>{const v=$("#dRename").value.trim();
+    if(!v){toast("Enter a name first","warn");return;}
+    const prev=S.renames[ad];S.renames[ad]=v;S.liftCache.clear();
+    log("ok","renamed "+addr(ad)+" \u2192 "+v);
+    toast("Renamed to "+v,"ok",()=>{if(prev===undefined)delete S.renames[ad];else S.renames[ad]=prev;S.liftCache.clear();renderAll();});
+    renderAll();openDrawer(ad);};
+  $("#dRenameDel").onclick=()=>{if(!S.renames[ad])return;const prev=S.renames[ad];delete S.renames[ad];S.liftCache.clear();
+    toast("Rename cleared","info",()=>{S.renames[ad]=prev;renderAll();});renderAll();openDrawer(ad);};
+  $("#dCommentSave").onclick=()=>{const v=$("#dComment").value.trim();
+    if(!v){toast("Comment is empty","warn");return;}
+    S.comments[ad]=v;log("ok","comment @ "+addr(ad)+": "+v.slice(0,48));toast("Comment saved","ok");renderView();};
+  $("#dCommentDel").onclick=()=>{if(!S.comments[ad]){toast("No comment here","info");return;}
+    const prev=S.comments[ad];delete S.comments[ad];log("warn","comment deleted @ "+addr(ad));
+    toast("Comment deleted","warn",()=>{S.comments[ad]=prev;renderView();});renderView();};
+  $("#dBm").onclick=()=>addBookmark(ad,name);
+  $("#dHex").onclick=()=>{d.classList.remove("open");S.tab="hex";renderAll();if(off>=0)hexGoto(off);};
+  $("#dAsm").onclick=()=>{d.classList.remove("open");S.tab="disasm";renderAll();loadWindow(ad);};
+  const dl=$("#dLift");if(dl)dl.onclick=()=>{d.classList.remove("open");selectFn(fn.addr);S.tab="decompile";renderAll();};}
+function addBookmark(ad,label){
+  if(S.bookmarks.some(b=>b.addr===ad)){toast("Already bookmarked","info");return;}
+  S.bookmarks.push({addr:ad,label:label||("loc_"+hx(ad))});
+  renderBookmarks();toast("Bookmarked "+addr(ad),"ok",()=>{S.bookmarks=S.bookmarks.filter(b=>b.addr!==ad);renderBookmarks();});
+  Audio_.ok();log("ok","bookmark + "+addr(ad));}
+/* ---------- exports ---------- */
+function cHead(){const e=S.elf;
+  return "/*\n * "+S.file.name+" \u2014 recovered by REVENANT (browser-native ELF decompiler)\n * "+
+    e.typeName+" "+e.machineName+" "+(e.is64?"ELF64":"ELF32")+" \u00b7 entry "+addr(e.h.entry)+" \u00b7 "+bytesFmt(e.size)+
+    "\n * Heuristic lift: types and control flow are inferred, not guaranteed.\n */\n\n";}
+function liftText(f,ins,L){return L.lines.map(l=>" ".repeat(l.d*S.opts.indent)+l.c).join("\n")+"\n";}
+function cSourceOne(){
+  if(!S.fn)return cHead()+"/* no function selected */\n";
+  const L=S.lift||liftFunction(S.fn,S.fnInsns);
+  return cHead()+liftText(S.fn,S.fnInsns,L);}
+async function cSourceAll(){
+  const a=S.an,e=S.elf,list=a.funcs.filter(f=>f.kind!=="plt"&&f.size>1).slice(0,500);
+  if(S.token)S.token.cancelled=true;
+  const token={cancelled:false};S.token=token;
+  progShow(true,"Lifting all functions");
+  let out=cHead()+"/* batch lift \u00b7 "+list.length+" functions"+(a.funcs.length>500?" (first 500 of "+a.funcs.length+")":"")+" */\n\n";
+  try{
+    for(let i=0;i<list.length;i++){
+      const f=list[i],ins=funcInsns(e,a,f);
+      if(ins.length){noteInsns(ins);out+=liftText(f,ins,liftFunction(f,ins))+"\n";}
+      if(i%8===7||i===list.length-1){prog("lifting",i/list.length,(i+1)+" / "+list.length+" \u00b7 "+displayName(f));ck(token);await YIELD();}}
+    progShow(false);S.token=null;return out;
+  }catch(err){progShow(false);S.token=null;
+    if(err.message===CANCELLED){toast("Batch lift cancelled","warn");return null;}
+    toast("Batch lift failed","err");return null;}}
+function asmSourceWindow(){
+  const a=S.an;let out="; "+S.file.name+" \u2014 REVENANT window "+addr(S.win.anchor)+" \u2013 "+addr(S.win.end)+"\n; "+
+    S.elf.machineName+" \u00b7 "+S.win.insns.length+" instructions\n\n";
+  for(const i of S.win.insns){const f=a.funcMap.get(i.addr);
+    if(f)out+="\n"+hx(f.addr,8)+" <"+displayName(f)+">:\n";
+    out+="  "+hx(i.addr,8)+":  "+Array.from(i.raw).map(x=>hx(x,2)).join(" ").padEnd(24)+"  "+i.mn+" "+i.ops.map(opText).join(", ")+(i.sym?"  <"+i.sym+">":"")+"\n";}
+  return out;}
+function reportJSON(){
+  const e=S.elf,a=S.an;
+  return JSON.stringify({tool:"REVENANT",version:"3.0-largefile",file:S.file,size:e.size,header:e.h,machine:e.machineName,
+    scale:{execBytes:a.execBytes,regions:a.regions,reconInsns:a.reconInsns,reconPartial:a.reconPartial,
+      entropySampled:a.entropySampled,symbolsTruncated:e.symTrunc,functionsTruncated:a.funcTrunc,stringsTruncated:a.strTrunc},
+    sections:e.sections.map(s=>({name:s.name,type:s.type,addr:s.addr,off:s.off,size:s.size,flags:s.flags,entropy:a.secEntropy.get(s.idx)})),
+    phdrs:e.phdrs,dynamic:e.dynamic,imports:a.imports,
+    functions:a.funcs.slice(0,20000).map(f=>({name:displayName(f),addr:f.addr,size:f.size,kind:f.kind})),
+    symbols:e.symbols.concat(e.dynsymbols).slice(0,20000).map(s=>({name:s.name,value:s.value,size:s.size,type:STT[s.type],bind:STB[s.bind],table:s.table})),
+    strings:a.strings.slice(0,5000),entropy:a.entropy,comments:S.comments,renames:S.renames,bookmarks:S.bookmarks},null,2);}
+function closeMenu(){const m=$("#menu");if(m)m.remove();}
+function exportMenu(anchor){
+  closeMenu();
+  const m=document.createElement("div");m.className="menu";m.id="menu";
+  m.innerHTML='<div class="hd">Export current state</div>'+
+    '<button data-x="c">Recovered C \u2014 active function<span class="h">.c</span></button>'+
+    '<button data-x="call">Lift all functions (max 500)<span class="h">.c</span></button>'+
+    '<button data-x="asm">Disassembly \u2014 current window<span class="h">.asm</span></button>'+
+    '<button data-x="json">Analysis report<span class="h">.json</span></button><hr>'+
+    '<button data-x="elf">Original binary bytes<span class="h">.elf</span></button>';
+  document.body.appendChild(m);
+  const r=anchor.getBoundingClientRect();
+  m.style.left=Math.min(window.innerWidth-256,Math.max(6,r.left))+"px";
+  m.style.top=Math.min(window.innerHeight-240,r.bottom+6)+"px";
+  m.addEventListener("click",async ev=>{const b=ev.target.closest("[data-x]");if(!b)return;
+    const stem=S.file.name.replace(/\.elf$/,""),k=b.dataset.x;closeMenu();
+    if(k==="c"){download(stem+"_"+(S.fn?displayName(S.fn):"entry")+".c",cSourceOne(),"text/x-c");toast("Exported pseudo-C","ok");}
+    if(k==="call"){const txt=await cSourceAll();if(txt){download(stem+"_all.c",txt,"text/x-c");toast("Exported batch lift","ok");}}
+    if(k==="asm"){download(stem+"_window.asm",asmSourceWindow());toast("Exported window listing","ok");}
+    if(k==="json"){download(stem+"_report.json",reportJSON(),"application/json");toast("Exported report","ok");}
+    if(k==="elf"){download(S.file.name,new Blob([S.elf.bytes],{type:"application/octet-stream"}));toast("Exported binary bytes","ok");}
+    log("ok","export: "+k);Audio_.ok();});
+  setTimeout(()=>document.addEventListener("click",closeMenu,{once:true}),0);}
+/* ---------- palette ---------- */
+function paletteItems(q){
+  const items=[],a=S.an,e=S.elf;q=q.toLowerCase().trim();
+  const add=(k,n,a2,run)=>{if(!q||n.toLowerCase().includes(q))items.push({k,n,a:a2,run});};
+  TABS.forEach(([k,l])=>add("view","Go to "+l,"",()=>{S.tab=k;renderAll();}));
+  add("cmd","Upload an ELF executable","",()=>$("#fileInput").click());
+  add("cmd","Forge randomized specimen","",()=>forge());
+  add("cmd","Export analysis report (.json)","",()=>{download(S.file.name+"_report.json",reportJSON(),"application/json");toast("Exported report","ok");});
+  add("cmd","Export recovered C (.c)","",()=>{download(S.file.name+".c",cSourceOne(),"text/x-c");toast("Exported C","ok");});
+  add("cmd","Toggle interface audio","",()=>toggleAudio());
+  add("cmd","Reset analysis options","",()=>resetOpts());
+  S.specimens.forEach((s,i)=>add("file","Load "+s.name,bytesFmt(s.bytes.length),()=>{S.activeSpec=i;loadBytes(s.bytes,s.name);}));
+  if(a)a.funcs.slice(0,800).forEach(f=>add("fn",displayName(f),addr(f.addr),()=>{selectFn(f.addr);S.tab="decompile";renderAll();}));
+  if(e)e.sections.filter(s=>s.name).forEach(s=>add("sec",s.name,bytesFmt(s.size),()=>{S.tab="hex";renderAll();hexGoto(s.off);}));
+  if(a&&q.length>2)a.strings.filter(s=>s.text.toLowerCase().includes(q)).slice(0,14).forEach(s=>add("str",s.text.slice(0,54),"0x"+hx(s.off,6),()=>{
+    if(s.addr)openDrawer(s.addr);else{S.tab="hex";renderAll();hexGoto(s.off);}}));
+  if(e&&q.length>2)e.dynsymbols.concat(e.symbols).filter(s=>s.name&&s.name.toLowerCase().includes(q)).slice(0,12)
+    .forEach(s=>add("sym",s.name,s.value?addr(s.value):"UNDEF",()=>{if(s.value)openDrawer(s.value);else{S.symSearch=s.name;S.tab="symbols";renderAll();}}));
+  return items.slice(0,60);}
+function renderPalette(){
+  $("#pRes").innerHTML=S.pItems.map((it,i)=>'<div class="pr '+(i===S.pIdx?"on":"")+'" data-p="'+i+'"><span class="k">'+it.k+'</span>'+
+    '<span class="n">'+esc(it.n)+'</span><span class="a">'+esc(it.a||"")+'</span></div>').join("")
+    ||'<div style="padding:18px;color:var(--faint);font-size:12px;text-align:center">no matches</div>';}
+function openPalette(){S.palette=true;$("#palette").classList.add("open");$("#pInput").value="";
+  S.pItems=paletteItems("");S.pIdx=0;renderPalette();setTimeout(()=>$("#pInput").focus(),20);}
+function closePalette(){S.palette=false;$("#palette").classList.remove("open");}
+function scrollPal(){const el=$(".pr.on");if(el)el.scrollIntoView({block:"nearest"});}
+/* ---------- options ---------- */
+function applyOpts(reStrings,keepControls){
+  document.documentElement.dataset.theme=S.opts.theme;
+  S.liftCache.clear();
+  if(S.fn&&S.fnInsns.length)S.lift=liftFunction(S.fn,S.fnInsns);
+  renderTabs();renderFns();if(!keepControls)renderControls();renderView();
+  if(reStrings)rescanStrings();}
+function resetOpts(){
+  S.opts={flavor:"gnu",imm:"hex",indent:2,density:"cozy",minstr:5,strings:true,types:true,addrs:true,rawbytes:false,symbols:true,cfg:true,theme:"violet",window:131072,hexPage:1048576};
+  applyOpts(true,false);toast("Analysis options reset","info");log("info","options reset to defaults");Audio_.click();}
+function toggleAudio(){Audio_.set(!Audio_.on);const b=$("#btnAudio");
+  b.classList.toggle("on",Audio_.on);$("#audioIcon").textContent=Audio_.on?"\u25c9":"\u25cb";
+  $("#audioLbl").textContent=Audio_.on?"AUDIO":"MUTED";
+  if(Audio_.on)Audio_.ok();toast(Audio_.on?"Interface audio on":"Interface audio muted","info");}
+/* ---------- events ---------- */
+function bind(){
+  $("#tabs").addEventListener("click",ev=>{const b=ev.target.closest("[data-tab]");if(!b)return;
+    S.tab=b.dataset.tab;Audio_.click();renderTabs();renderView();});
+  $("#fileChip").onclick=()=>{S.tab="overview";renderAll();Audio_.click();};
+  $("#btnOpen").onclick=()=>$("#fileInput").click();
+  $("#dropzone").onclick=()=>$("#fileInput").click();
+  $("#fileInput").addEventListener("change",ev=>{const f=ev.target.files[0];if(f)readFile(f);ev.target.value="";});
+  $("#pgCancel").onclick=()=>{if(S.token){S.token.cancelled=true;toast("Cancelling\u2026","warn");}};
+  $("#btnAudio").onclick=toggleAudio;
+  $("#btnPalette").onclick=openPalette;
+  $("#btnForge").onclick=()=>forge();
+  $("#btnBookmark").onclick=()=>{if(S.sel===null||S.sel===undefined){toast("Select an address first","warn");return;}
+    addBookmark(S.sel,S.an.symMap.get(S.sel)||("loc_"+hx(S.sel)));};
+  $("#btnSaveView").onclick=()=>{
+    const name=(S.tab+" \u00b7 "+(S.fn?displayName(S.fn):S.file.name)).slice(0,40);
+    S.views.push({name,state:{tab:S.tab,fn:S.fn?S.fn.addr:null,opts:Object.assign({},S.opts),anchor:S.win.anchor,hexPage:S.hex.page,
+      strSearch:S.strSearch,symSearch:S.symSearch,symType:S.symType,split:S.split}});
+    renderViews();toast("View saved: "+name,"ok",()=>{S.views.pop();renderViews();});
+    Audio_.ok();log("ok","saved view "+name);};
+  $("#specList").addEventListener("click",ev=>{const s=ev.target.closest("[data-spec]");if(!s)return;
+    const i=Number(s.dataset.spec);S.activeSpec=i;const sp=S.specimens[i];loadBytes(sp.bytes,sp.name);});
+  $("#fnList").addEventListener("click",ev=>{const it=ev.target.closest("[data-fn]");if(!it)return;
+    const ad=Number(it.dataset.fn);selectFn(ad);
+    if(S.tab!=="decompile"&&S.tab!=="disasm"){S.tab="decompile";renderTabs();renderView();}
+    if(S.tab==="disasm")loadWindow(ad);Audio_.click();});
+  $("#fnSearch").addEventListener("input",ev=>{S.fnSearch=ev.target.value;renderFns();});
+  $("#bmList").addEventListener("click",ev=>{
+    const del=ev.target.closest("[data-bmdel]");
+    if(del){const i=Number(del.dataset.bmdel),removed=S.bookmarks.splice(i,1)[0];renderBookmarks();
+      toast("Bookmark removed","warn",()=>{S.bookmarks.splice(i,0,removed);renderBookmarks();});Audio_.err();return;}
+    const up=ev.target.closest("[data-bmup]");
+    if(up){const i=Number(up.dataset.bmup);if(i>0){const t=S.bookmarks[i-1];S.bookmarks[i-1]=S.bookmarks[i];S.bookmarks[i]=t;
+      renderBookmarks();Audio_.tick();}return;}
+    const it=ev.target.closest("[data-bm]");if(!it)return;
+    const b=S.bookmarks[Number(it.dataset.bm)];setSel(b.addr);
+    const f=S.an.funcs.find(x=>b.addr>=x.addr&&b.addr<x.end);
+    if(f)selectFn(f.addr);
+    S.tab="disasm";renderAll();loadWindow(b.addr);Audio_.click();});
+  let dragIdx=null;
+  $("#bmList").addEventListener("dragstart",ev=>{const it=ev.target.closest("[data-bm]");if(!it)return;
+    dragIdx=Number(it.dataset.bm);it.classList.add("dragging");ev.dataTransfer.effectAllowed="move";
+    ev.dataTransfer.setData("text/plain",String(dragIdx));});
+  $("#bmList").addEventListener("dragend",()=>{$$("#bmList .item").forEach(x=>x.classList.remove("dragging","dragover"));});
+  $("#bmList").addEventListener("dragover",ev=>{ev.preventDefault();const it=ev.target.closest("[data-bm]");
+    $$("#bmList .item").forEach(x=>x.classList.remove("dragover"));if(it)it.classList.add("dragover");});
+  $("#bmList").addEventListener("drop",ev=>{ev.preventDefault();const it=ev.target.closest("[data-bm]");if(!it||dragIdx===null)return;
+    const to=Number(it.dataset.bm),m=S.bookmarks.splice(dragIdx,1)[0];S.bookmarks.splice(to,0,m);
+    dragIdx=null;renderBookmarks();Audio_.tick();log("info","bookmarks reordered");});
+  $("#viewList").addEventListener("click",ev=>{
+    const del=ev.target.closest("[data-viewdel]");
+    if(del){const i=Number(del.dataset.viewdel),rm=S.views.splice(i,1)[0];renderViews();
+      toast("View deleted","warn",()=>{S.views.splice(i,0,rm);renderViews();});return;}
+    const it=ev.target.closest("[data-view]");if(!it)return;
+    const v=S.views[Number(it.dataset.view)],st=v.state;
+    S.tab=st.tab;S.strSearch=st.strSearch;S.symSearch=st.symSearch;S.symType=st.symType;S.split=st.split;
+    S.opts=Object.assign({},st.opts);S.win.anchor=st.anchor||S.win.anchor;S.hex.page=st.hexPage||0;
+    if(st.fn!==null){const f=S.an.funcMap.get(st.fn);if(f){S.fn=f;S.fnInsns=funcInsns(S.elf,S.an,f);noteInsns(S.fnInsns);}}
+    applyOpts(false,false);toast("Restored view: "+v.name,"ok");Audio_.ok();});
+  $("#ctlBody").addEventListener("change",ev=>{const sel=ev.target.closest("[data-opt]");if(!sel)return;
+    const k=sel.dataset.opt;let v=sel.value;
+    if(k==="indent"||k==="minstr"||k==="window"||k==="hexPage")v=Number(v);
+    S.opts[k]=v;Audio_.tick();
+    if(k==="minstr"){applyOpts(true,true);return;}
+    if(k==="hexPage")S.hex.page=Math.floor((S.hex.page*1)/1)||0;
+    applyOpts(false,true);});
+  $("#ctlBody").addEventListener("input",ev=>{const r=ev.target.closest('input[type=range][data-opt]');if(!r)return;
+    const k=r.dataset.opt;S.opts[k]=Number(r.value);
+    const lbl=r.parentElement.querySelector(".v");if(lbl)lbl.textContent=r.value+(k==="indent"?" sp":" chars");
+    clearTimeout(S._rt);S._rt=setTimeout(()=>{if(k==="minstr")applyOpts(true,true);else applyOpts(false,true);},140);});
+  $("#ctlBody").addEventListener("click",ev=>{
+    const swx=ev.target.closest("[data-sw]");
+    if(swx){const k=swx.dataset.sw;S.opts[k]=!S.opts[k];swx.classList.toggle("on",S.opts[k]);Audio_.tick();applyOpts(false,true);return;}
+    const seg=ev.target.closest("[data-seg] button");
+    if(seg){const key=seg.parentElement.dataset.seg;S.opts[key]=seg.dataset.v;
+      $$("button",seg.parentElement).forEach(b=>b.classList.toggle("on",b===seg));Audio_.tick();applyOpts(false,true);return;}
+    if(ev.target.closest("#btnReset")){resetOpts();return;}
+    if(ev.target.closest("#btnReanalyze")){const bytes=S.elf.bytes,nm=S.file.name;loadBytes(bytes,nm);return;}
+    const ex=ev.target.closest("#btnExport");if(ex){ev.stopPropagation();exportMenu(ex);}});
+  $("#viewActions").addEventListener("click",ev=>{
+    const b=ev.target.closest("button");if(!b)return;
+    if(b.id==="btnSplit"){S.split=!S.split;renderView();Audio_.click();}
+    if(b.id==="btnCopyC"){const txt=cSourceOne();
+      (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast("Pseudo-C copied","ok"))
+        .catch(()=>{download("snippet.c",txt);toast("Clipboard blocked \u2014 downloaded instead","warn");});Audio_.ok();}
+    if(b.id==="btnExportC"){download(S.file.name.replace(/\.elf$/,"")+"_"+(S.fn?displayName(S.fn):"entry")+".c",cSourceOne(),"text/x-c");toast("Exported .c","ok");Audio_.ok();}
+    if(b.id==="btnExportAsm"){download(S.file.name.replace(/\.elf$/,"")+"_window.asm",asmSourceWindow());toast("Exported window","ok");Audio_.ok();}
+    if(b.id==="btnReport"){download(S.file.name+"_report.json",reportJSON(),"application/json");toast("Exported report","ok");Audio_.ok();}
+    if(b.id==="btnRename"&&S.fn){openDrawer(S.fn.addr);setTimeout(()=>{const el=$("#dRename");if(el)el.focus();},320);}
+    if(b.id==="btnHexEntry"){const o=offOfAddr(S.elf,S.elf.h.entry);
+      if(o>=0){hexGoto(o);toast("Entry point @ "+addr(S.elf.h.entry),"info");}else toast("Entry point is not file-backed","warn");}
+    if(b.id==="btnStrAll"){strRows.slice(0,500).forEach(s=>S.strSel.add(s.off));if(strVL)strVL.refresh();renderCrumb();toast("Selected "+S.strSel.size+" strings","info");}
+    if(b.id==="btnStrCopy"){if(!S.strSel.size){toast("Nothing selected","warn");return;}
+      const txt=S.an.strings.filter(s=>S.strSel.has(s.off)).map(s=>"0x"+hx(s.off,8)+"  "+s.text).join("\n");
+      (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast("Copied "+S.strSel.size+" strings","ok"))
+        .catch(()=>{download("strings.txt",txt);toast("Clipboard blocked \u2014 downloaded","warn");});}
+    if(b.id==="btnStrBm"){if(!S.strSel.size){toast("Nothing selected","warn");return;}
+      let n=0;S.an.strings.filter(s=>S.strSel.has(s.off)&&s.addr).slice(0,60).forEach(s=>{
+        if(!S.bookmarks.some(b2=>b2.addr===s.addr)){S.bookmarks.push({addr:s.addr,label:'"'+s.text.slice(0,18)+'"'});n++;}});
+      renderBookmarks();toast("Bookmarked "+n+" strings","ok");Audio_.ok();}});
+  $("#btnClearLog").onclick=()=>{S.log=[];renderLog();Audio_.click();};
+  $("#btnMinLog").onclick=()=>{const c=$("#console");c.classList.toggle("min");
+    $("#btnMinLog").textContent=c.classList.contains("min")?"\u25b4":"\u25be";Audio_.tick();
+    for(const v of S.vl)v.refresh();};
+  $("#tglLeft").onclick=()=>{$("#left").classList.toggle("open");Audio_.click();};
+  $("#tglRight").onclick=()=>{$("#right").classList.toggle("open");Audio_.click();};
+  $("#tglRight2").onclick=()=>{$("#right").classList.remove("open");Audio_.click();};
+  $("#pInput").addEventListener("input",ev=>{S.pItems=paletteItems(ev.target.value);S.pIdx=0;renderPalette();});
+  $("#pInput").addEventListener("keydown",ev=>{
+    if(ev.key==="ArrowDown"){ev.preventDefault();S.pIdx=Math.min(S.pItems.length-1,S.pIdx+1);renderPalette();scrollPal();}
+    else if(ev.key==="ArrowUp"){ev.preventDefault();S.pIdx=Math.max(0,S.pIdx-1);renderPalette();scrollPal();}
+    else if(ev.key==="Enter"){const it=S.pItems[S.pIdx];if(it){closePalette();it.run();Audio_.ok();}}
+    else if(ev.key==="Escape")closePalette();});
+  $("#pRes").addEventListener("click",ev=>{const r=ev.target.closest("[data-p]");if(!r)return;
+    const it=S.pItems[Number(r.dataset.p)];closePalette();it.run();Audio_.ok();});
+  $("#palette").addEventListener("click",ev=>{if(ev.target.id==="palette")closePalette();});
+  document.addEventListener("keydown",ev=>{
+    const ae=document.activeElement;
+    const typing=!!ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName||"");
+    if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==="k"){ev.preventDefault();S.palette?closePalette():openPalette();return;}
+    if(ev.key==="Escape"){closePalette();$("#drawer").classList.remove("open");closeMenu();
+      $("#left").classList.remove("open");$("#right").classList.remove("open");return;}
+    if(typing||!S.an)return;
+    if(ev.key>="1"&&ev.key<="7"){S.tab=TABS[Number(ev.key)-1][0];renderTabs();renderView();Audio_.click();}
+    if(ev.key==="/"){ev.preventDefault();openPalette();}
+    if(ev.key==="b"&&S.sel!==null&&S.sel!==undefined)addBookmark(S.sel,"loc_"+hx(S.sel));
+    if(ev.key==="n"||ev.key==="p"){const list=S.an.funcs,i=list.findIndex(f=>S.fn&&f.addr===S.fn.addr);
+      const j=clamp(i+(ev.key==="n"?1:-1),0,list.length-1);if(list[j]){selectFn(list[j].addr);Audio_.tick();}}});
+  let dragDepth=0;
+  window.addEventListener("dragenter",ev=>{if(!ev.dataTransfer||Array.from(ev.dataTransfer.types).indexOf("Files")<0)return;
+    dragDepth++;$("#drop").classList.add("on");});
+  window.addEventListener("dragover",ev=>{if(ev.dataTransfer&&Array.from(ev.dataTransfer.types).indexOf("Files")>=0)ev.preventDefault();});
+  window.addEventListener("dragleave",()=>{dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)$("#drop").classList.remove("on");});
+  window.addEventListener("drop",ev=>{if(!ev.dataTransfer||!ev.dataTransfer.files.length)return;
+    ev.preventDefault();dragDepth=0;$("#drop").classList.remove("on");readFile(ev.dataTransfer.files[0]);});
+  window.addEventListener("resize",()=>{clearTimeout(S._rz);S._rz=setTimeout(()=>renderView(),200);});
+  document.addEventListener("pointerdown",()=>Audio_.boot(),{once:true});}
+/* ---------- boot ---------- */
+async function boot(){
+  document.documentElement.dataset.theme=S.opts.theme;
+  log("info","REVENANT 3.0 \u2014 windowed x86-64 / i386 lifter, paged hex, chunked pipelines");
+  initSpecimens();
+  log("ok","specimen forge ready: "+S.specimens.length+" executables built in memory");
+  bind();
+  S.activeSpec=0;
+  await loadBytes(S.specimens[0].bytes,S.specimens[0].name,true);
+  const main=S.an.funcs.find(f=>f.name==="main");
+  if(main){S.fn=main;S.fnInsns=funcInsns(S.elf,S.an,main);noteInsns(S.fnInsns);S.lift=liftFunction(main,S.fnInsns);S.win.anchor=main.addr;}
+  S.bookmarks=[{addr:S.elf.h.entry,label:"entry point"}];
+  if(S.fn)S.bookmarks.push({addr:S.fn.addr,label:displayName(S.fn)});
+  renderAll();
+  log("lift","ready \u2014 drop any Linux ELF of any size, or press \u2318K for the command palette");}
+boot();
+</script>
+</body>
+</html>
+
